@@ -147,27 +147,107 @@ function ventasDeCiudad(ventas, ciudad) {
 }
 
 // ============================================================================
-// MINIRRETO 3: Métodos de arreglo (.filter, .map, .reduce, .sort) y Top K
+// MINIRRETO 3: Métodos de arreglo (.filter, .map, .reduce, .sort, .slice)
+// Cada versión "M" debe dar exactamente el mismo resultado que su versión con
+// ciclo (se demuestra en src/verificar.js).
 // ============================================================================
 
+/**
+ * Nuevo arreglo solo con las ventas cuya cantidad es mayor a 0.
+ * @param {Array} ventas
+ * @returns {Array}
+ */
 function ventasValidas(ventas) {
-  // Pendiente (MiniReto 3)
+  return ventas.filter((venta) => venta.cantidad > 0);
 }
 
+/** totalVendido con métodos: filtra válidas -> transforma a valor -> suma. */
+function totalVendidoM(ventas) {
+  return ventasValidas(ventas)
+    .map((venta) => valorVenta(venta))
+    .reduce((total, valor) => total + valor, 0);
+}
+
+/** unidadesVendidas con métodos: filtra válidas -> suma cantidades. */
+function unidadesVendidasM(ventas) {
+  return ventasValidas(ventas).reduce((total, venta) => total + venta.cantidad, 0);
+}
+
+/** ventasPorCiudad con métodos: filtra válidas de la ciudad -> suma valores. */
+function ventasPorCiudadM(ventas, ciudad) {
+  const buscada = normalizarCiudad(ciudad);
+  return ventasValidas(ventas)
+    .filter((venta) => normalizarCiudad(venta.ciudad) === buscada)
+    .reduce((total, venta) => total + valorVenta(venta), 0);
+}
+
+/**
+ * Transforma cada venta válida en { id, producto, ciudad, total },
+ * con la ciudad normalizada en minúsculas.
+ * @param {Array} ventas
+ * @returns {Array}
+ */
 function resumenVentas(ventas) {
-  // Pendiente (MiniReto 3)
+  return ventasValidas(ventas).map((venta) => ({
+    id: venta.id,
+    producto: venta.producto,
+    ciudad: normalizarCiudad(venta.ciudad),
+    total: valorVenta(venta),
+  }));
 }
 
+/**
+ * Diccionario { ciudadNormalizada: totalVendido }.
+ * "Bogotá", "bogotá" y "Bogotá " caen en la misma clave "bogotá".
+ * @param {Array} ventas
+ * @returns {Object}
+ */
 function totalPorCiudad(ventas) {
-  // Pendiente (MiniReto 3)
+  return ventasValidas(ventas).reduce((diccionario, venta) => {
+    const ciudad = normalizarCiudad(venta.ciudad);
+    diccionario[ciudad] = (diccionario[ciudad] || 0) + valorVenta(venta);
+    return diccionario;
+  }, {});
 }
 
+/**
+ * Diccionario { producto: unidadesVendidas }.
+ * @param {Array} ventas
+ * @returns {Object}
+ */
 function unidadesPorProducto(ventas) {
-  // Pendiente (MiniReto 3)
+  return ventasValidas(ventas).reduce((diccionario, venta) => {
+    diccionario[venta.producto] = (diccionario[venta.producto] || 0) + venta.cantidad;
+    return diccionario;
+  }, {});
 }
 
+/**
+ * Ranking de productos por unidades: [[producto, unidades], ...] de mayor a menor.
+ * @param {Array} ventas
+ * @returns {Array<[string, number]>}
+ */
+function rankingPorUnidades(ventas) {
+  return [...Object.entries(unidadesPorProducto(ventas))].sort((a, b) => b[1] - a[1]);
+}
+
+/**
+ * Nombres de los k productos que más dinero generaron, de mayor a menor.
+ * Receta Top K: reduce -> Object.entries -> copia + sort -> slice -> map.
+ * No modifica `ventas`: se ordena una copia de las entradas del diccionario.
+ * @param {Array} ventas
+ * @param {number} k
+ * @returns {Array<string>}
+ */
 function topProductosPorValor(ventas, k) {
-  // Pendiente (MiniReto 3)
+  const valorPorProducto = ventasValidas(ventas).reduce((diccionario, venta) => {
+    diccionario[venta.producto] = (diccionario[venta.producto] || 0) + valorVenta(venta);
+    return diccionario;
+  }, {});
+  return [...Object.entries(valorPorProducto)]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, k)
+    .map(([producto]) => producto);
 }
 
 module.exports = {
@@ -187,8 +267,12 @@ module.exports = {
   promedioPorVenta: ticketPromedio,
   // MiniReto 3
   ventasValidas,
+  totalVendidoM,
+  unidadesVendidasM,
+  ventasPorCiudadM,
   resumenVentas,
   totalPorCiudad,
   unidadesPorProducto,
+  rankingPorUnidades,
   topProductosPorValor,
 };

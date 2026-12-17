@@ -162,11 +162,30 @@ Resultado del programa: el registro completo `{ id: 10, cliente: "C07", producto
 
 ## 4. Del ciclo al método: Preguntas de transformación y agrupación (Minirreto 3)
 
-- **¿Qué filtro? (`.filter`)**:
-- **¿Qué transformo? (`.map`)**:
-- **¿Qué reduzco / acumulo? (`.reduce`)**:
-- **¿Cómo agrupo en un diccionario?**:
-- **¿Cómo ordeno sin modificar el arreglo original? (`.sort`)**:
+### 4.1 Respuestas generales
+
+- **¿Qué filtro? (`.filter`)**: las ventas válidas (`cantidad > 0`) en todas las funciones; además, en `ventasPorCiudadM`, las ventas cuya ciudad normalizada coincide con la buscada.
+- **¿Qué transformo? (`.map`)**: cada venta en su valor (`cantidad * precio`) en `totalVendidoM`; cada venta en un objeto `{ id, producto, ciudad, total }` en `resumenVentas`; cada par `[producto, valor]` en solo el nombre al final del Top K.
+- **¿Qué reduzco / acumulo? (`.reduce`)**: valores de venta a un total de dinero, cantidades a un total de unidades, o ventas a un diccionario. Siempre con valor inicial (`0` o `{}`) para que el arreglo vacío no falle.
+- **¿Cómo agrupo en un diccionario?**: con `.reduce` sobre un objeto `{}`; la clave es la ciudad normalizada (`trim().toLowerCase()`) o el nombre del producto, y se usa `dic[clave] = (dic[clave] || 0) + valor`.
+- **¿Cómo ordeno sin modificar el arreglo original? (`.sort`)**: nunca se ordena `ventas`. Se ordena una copia (`[...Object.entries(diccionario)]`) con función de comparación numérica `(a, b) => b[1] - a[1]` y luego `.slice(0, k)`.
+
+### 4.2 Cada función frente a las cinco preguntas
+
+| Función | ¿Qué recorro? | ¿Qué filtro? | ¿Qué transformo? | ¿Qué acumulo? | ¿Cómo agrupo? |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `ventasValidas` | `ventas` | `cantidad > 0` | — | — | — |
+| `totalVendidoM` | ventas válidas | `cantidad > 0` | venta → valor | suma de valores (inicio `0`) | — |
+| `unidadesVendidasM` | ventas válidas | `cantidad > 0` | — | suma de cantidades (inicio `0`) | — |
+| `ventasPorCiudadM` | ventas válidas | ciudad normalizada = buscada | — | suma de valores (inicio `0`) | — |
+| `resumenVentas` | ventas válidas | `cantidad > 0` | venta → `{ id, producto, ciudad, total }` | — | — |
+| `totalPorCiudad` | ventas válidas | `cantidad > 0` | ciudad → ciudad normalizada | dinero por clave | objeto `{ ciudad: total }` |
+| `unidadesPorProducto` | ventas válidas | `cantidad > 0` | — | unidades por clave | objeto `{ producto: unidades }` |
+| `topProductosPorValor` | ventas válidas, luego entradas del diccionario | `cantidad > 0` | `[producto, valor]` → `producto` | dinero por producto | objeto `{ producto: valor }`, luego copia ordenada y `slice(0, k)` |
+
+### 4.3 Demostración ciclo = método
+
+`node src/verificar.js` compara cada par con cuatro conjuntos (muestra completa, un elemento, solo la venta en 0 y vacío): **43 comparaciones, todas OK**. También comprueba que `totalPorCiudad` tiene exactamente 4 ciudades (`medellín: 356.000`, `bogotá: 276.000`, `cali: 185.000`, `pereira: 168.000`; la suma da 985.000) y que el Top 3 por valor es `Origen Huila 500 g` (294.000), `Origen Sierra 500 g` (225.000) y `Prensa francesa` (190.000).
 
 ---
 

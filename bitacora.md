@@ -227,3 +227,48 @@ Ambos errores se reproducen con `node src/depuracion.js`, que ejecuta una versi�
 | **Corrección** | `ticketPromedio` cuenta solo las ventas válidas y, si el contador es 0, devuelve 0 antes de dividir. En el reporte, un día sin ventas muestra el mensaje "No se registraron ventas este día". |
 
 ---
+
+# Día 2 — Análisis de algoritmos (Big O)
+
+## 7. ¿Cuánto cuesta cada reporte? (MiniReto 5)
+
+### 7.1 Herramientas
+- `src/generador.js` → `generarVentas(n)`: n ventas válidas con la estructura del Día 1. Producto, precio y ciudad salen de listas fijas; cliente al azar entre 1 y n/3 clientes distintos; cantidad entre 1 y 5; fecha de septiembre de 2026. Usa `Math.random` y `Math.floor`.
+- `src/instrumentadas.js` → versiones de `totalVendido`, `ventaMayor`, `totalPorCiudad` y `primeraVenta` que reciben un objeto `contador` (`{ ops: 0 }`). Suman 1 por cada visita a un elemento y por cada comparación. El objeto se pasa por referencia, así que quien llama ve el total.
+- `src/medir.js` → ejecuta las cuatro funciones con n = 100, 1.000, 10.000 y 100.000 y muestra la tabla con `console.table`.
+
+### 7.2 Predicción (escrita antes de medir)
+
+Pregunta: si n se multiplica por 10, ¿cuánto se multiplican las operaciones?
+
+| Función | Razonamiento | Predicción |
+| :--- | :--- | :--- |
+| `totalVendido` | Un solo `for...of`; por cada venta: visita + comparación `cantidad > 0` ≈ 2n | ×10 |
+| `ventaMayor` | Un solo `for...of`; por venta: visita + validez + comparación con el candidato ≈ 3n | ×10 |
+| `totalPorCiudad` | Un solo recorrido; por venta: visita + validez + consulta de la clave en el objeto (tiempo constante) ≈ 3n | ×10 |
+| `primeraVenta` | Solo lee `ventas[0]`, no recorre | ×1 (no cambia) |
+
+### 7.3 Resultados medidos (`node src/medir.js`)
+
+| n | totalVendido | ventaMayor | totalPorCiudad | primeraVenta |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 200 | 300 | 300 | 1 |
+| 1.000 | 2.000 | 3.000 | 3.000 | 1 |
+| 10.000 | 20.000 | 30.000 | 30.000 | 1 |
+| 100.000 | 200.000 | 300.000 | 300.000 | 1 |
+
+**Comparación con la predicción**: se cumplió exactamente. Las tres funciones lineales multiplican sus operaciones por 10.0 en cada fila, y `primeraVenta` se queda en 1. Las constantes 2n y 3n también coinciden con lo estimado. El conteo es exacto (no varía entre ejecuciones) porque todas las ventas generadas son válidas: siempre se ejecuta la misma rama del `if`.
+
+### 7.4 Clasificación Big O
+
+| Función | Clase | Justificación con el código | Justificación con los números |
+| :--- | :--- | :--- | :--- |
+| `totalVendido` | **O(n)** | Un ciclo que visita cada venta una vez; dentro solo hay operaciones de costo fijo (comparar, multiplicar, sumar). | 2n operaciones; ×10 cuando n ×10. |
+| `ventaMayor` | **O(n)** | Un ciclo; dentro, comparaciones de costo fijo con el candidato. | 3n; ×10 cuando n ×10. |
+| `totalPorCiudad` | **O(n)** | Un recorrido; leer y escribir una clave de un objeto es, en promedio, tiempo constante. | 3n; ×10 cuando n ×10. |
+| `primeraVenta` | **O(1)** | Acceso directo por índice, sin ciclo. | 1 operación con cualquier n. |
+| Ninguna de las medidas | O(n²) | Para ser cuadrática debería tener un ciclo dentro de otro ciclo sobre las ventas. | — |
+
+Las constantes (2n, 3n) no cambian la clase: con n grande lo que importa es que el trabajo crece en la misma proporción que los datos.
+
+---

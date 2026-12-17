@@ -512,6 +512,85 @@ function primerClienteUnico(ventas) {
   return null;
 }
 
+// ============================================================================
+// MINIRRETO 11: Ventana deslizante y dos punteros
+// ============================================================================
+
+/**
+ * Mejor bloque de k días consecutivos por FUERZA BRUTA: suma cada bloque desde cero.
+ * Tiempo O(n·k) (con k fijo y pequeño se comporta lineal, pero con k ≈ n/2 es O(n²)).
+ * Espacio O(1).
+ * @param {number[]} dias - Totales diarios.
+ * @param {number} k - Tamaño de la ventana (7 = una semana).
+ * @returns {{total: number, inicio: number, dia: number}|null} inicio = índice (0-based), dia = inicio + 1.
+ */
+function mejorSemanaBruta(dias, k) {
+  if (k <= 0 || k > dias.length) return null;
+  let mejor = null;
+  for (let inicio = 0; inicio + k <= dias.length; inicio++) {
+    let suma = 0;
+    for (let j = inicio; j < inicio + k; j++) suma += dias[j];
+    if (mejor === null || suma > mejor.total) mejor = { total: suma, inicio, dia: inicio + 1 };
+  }
+  return mejor;
+}
+
+/**
+ * Mejor bloque de k días consecutivos con VENTANA DESLIZANTE de tamaño fijo:
+ * suma la primera ventana y luego, en cada paso, suma el día que entra y resta el que sale.
+ * En empate se conserva la primera semana encontrada.
+ * Tiempo O(n), espacio O(1).
+ * @param {number[]} dias
+ * @param {number} k
+ * @returns {{total: number, inicio: number, dia: number}|null}
+ */
+function mejorSemana(dias, k) {
+  if (k <= 0 || k > dias.length) return null;
+  let ventana = 0;
+  for (let i = 0; i < k; i++) ventana += dias[i];
+  let mejor = { total: ventana, inicio: 0, dia: 1 };
+  for (let entra = k; entra < dias.length; entra++) {
+    ventana += dias[entra] - dias[entra - k]; // entra un día, sale otro
+    if (ventana > mejor.total) {
+      const inicio = entra - k + 1;
+      mejor = { total: ventana, inicio, dia: inicio + 1 };
+    }
+  }
+  return mejor;
+}
+
+/**
+ * Dos productos cuya suma sea la mayor posible SIN superar el presupuesto.
+ * Ordena una copia del catálogo por precio y aplica DOS PUNTEROS desde los extremos:
+ * - si la suma supera el presupuesto, el más caro sobra -> der--
+ * - si no lo supera, es candidato; se intenta acercar más con un precio mayor -> izq++
+ * Tiempo O(m log m) por el ordenamiento (los punteros son O(m)); espacio O(m) por la copia.
+ * @param {Array<{producto: string, precio: number}>} catalogo
+ * @param {number} presupuesto
+ * @returns {Array|null} [másBarato, másCaro] o null si ningún par cabe en el presupuesto.
+ */
+function parMasCercano(catalogo, presupuesto) {
+  const ordenados = [...catalogo].sort((a, b) => a.precio - b.precio);
+  let izq = 0;
+  let der = ordenados.length - 1;
+  let mejor = null;
+  let mejorSuma = -Infinity;
+  while (izq < der) {
+    const suma = ordenados[izq].precio + ordenados[der].precio;
+    if (suma > presupuesto) {
+      der--;
+    } else {
+      if (suma > mejorSuma) {
+        mejorSuma = suma;
+        mejor = [ordenados[izq], ordenados[der]];
+      }
+      if (suma === presupuesto) break; // no se puede mejorar
+      izq++;
+    }
+  }
+  return mejor;
+}
+
 module.exports = {
   // Utilidades
   valorVenta,
@@ -556,4 +635,8 @@ module.exports = {
   comboRegalo,
   productoEstrellaPorCiudad,
   primerClienteUnico,
+  // MiniReto 11
+  mejorSemanaBruta,
+  mejorSemana,
+  parMasCercano,
 };

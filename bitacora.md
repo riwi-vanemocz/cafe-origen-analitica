@@ -498,3 +498,71 @@ Encontró la respuesta en el tercer producto, sin volver atrás: en el peor caso
 Medición: `primerClienteUnico` + `productoEstrellaPorCiudad` con 100.000 ventas generadas ≈ 25 ms en total.
 
 ---
+
+## 13. La mejor racha y el presupuesto exacto (MiniReto 11)
+
+Datos: `src/ventasDiarias.js` (30 totales diarios de septiembre, en miles de pesos). Pruebas: `node src/probarSemana.js` (todas OK).
+
+### 13.1 Mejor semana: ventana deslizante de tamaño fijo
+- **Fuerza bruta** (`mejorSemanaBruta(dias, k)`): para cada día de inicio suma los k días desde cero. Hay n − k + 1 ventanas de k sumas: **O(n·k)**. Con k fijo y pequeño (7) se comporta casi lineal; con k grande (por ejemplo n/2) se vuelve **O(n²)**.
+- **Ventana deslizante** (`mejorSemana(dias, k)`): suma la primera ventana (k operaciones) y luego, en cada paso, **suma el día que entra y resta el que sale** (2 operaciones). Total k + 2(n − k) → **O(n)** sin importar k. Espacio O(1). En empate se conserva la primera semana.
+
+**Resultado septiembre**: la mejor semana es **del 24 al 30 de septiembre** (índice 23, día de inicio 24), con **3.670 mil = $3.670.000**. Ambas versiones dan `{ total: 3670, inicio: 23, dia: 24 }`. Comprobación a mano: 440 + 500 + 590 + 650 + 720 + 400 + 370 = 3.670 ✔.
+
+**Las tres primeras posiciones de la ventana** (`[ ]` = días dentro de la ventana):
+
+```
+Posición 1 (días 1-7):  [320][410][280][390][510][620][700] 300  290  450 …   total = 3.230   (suma inicial de 7 días)
+Posición 2 (días 2-8):   320 [410][280][390][510][620][700][300] 290  450 …   total = 3.230 + 300 − 320 = 3.210
+Posición 3 (días 3-9):   320  410 [280][390][510][620][700][300][290] 450 …   total = 3.210 + 290 − 410 = 3.090
+                         └ sale             entra ┘
+```
+
+**Comparación con 100.000 días generados al azar** (ambas versiones dan el mismo resultado):
+
+| k | Fuerza bruta | Ventana deslizante | Sumas de la fuerza bruta | Operaciones de la ventana |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 2,4 ms | 0,5 ms | 699.958 | 199.993 |
+| 1.000 | 122,5 ms | 0,2 ms | 99.001.000 | 199.000 |
+
+Con k = 7 la diferencia es pequeña (~5×), pero con ventanas grandes la fuerza bruta se dispara (×500) mientras la ventana deslizante sigue igual: su costo no depende de k.
+
+**Casos borde**: k mayor que el número de días → `null`; k = número de días → una sola ventana con el total del mes; arreglo vacío → `null`.
+
+### 13.2 Par más cercano al presupuesto: dos punteros
+`parMasCercano(catalogo, presupuesto)` ordena una **copia** del catálogo por precio (`[...catalogo].sort((a, b) => a.precio - b.precio)`, sort numérico) y pone un puntero en cada extremo:
+- Si `precio[izq] + precio[der] > presupuesto` → el producto caro no cabe con ninguno (ya se probó con el más barato posible) → `der--`.
+- Si cabe → es candidato (se guarda si es la mejor suma) y se intenta acercar más subiendo el barato → `izq++`. Si la suma es exacta, se termina.
+- Termina cuando los punteros se cruzan. Si nunca hubo una suma válida → `null`.
+
+| Presupuesto | Resultado |
+| ---: | :--- |
+| 100.000 | Filtros de papel x100 (18.000) + Origen Huila 1 kg (79.000) = **97.000** |
+| 140.000 | Origen Sierra 500 g (45.000) + Prensa francesa (95.000) = **140.000** (exacto) |
+| 40.000 | **`null`**: el par más barato (18.000 + 26.000) cuesta 44.000 |
+
+Además se comparó con fuerza bruta en 251 presupuestos (0 a 250.000): siempre da la suma óptima y **nunca supera el presupuesto**. No modifica el catálogo original.
+
+**Traza de los punteros para 100.000** (precios ordenados en miles: 18, 26, 35, 42, 45, 79, 95, 120)
+
+| Paso | izq (precio) | der (precio) | Suma | ¿≤ 100? | Mejor | Movimiento y por qué |
+| ---: | :---: | :---: | ---: | :---: | ---: | :--- |
+| 1 | 0 (18) | 7 (120) | 138 | no | — | `der--`: 120 no cabe ni con el más barato |
+| 2 | 0 (18) | 6 (95) | 113 | no | — | `der--`: 95 tampoco cabe con el más barato |
+| 3 | 0 (18) | 5 (79) | 97 | sí | **97** | `izq++`: cabe; se busca acercar con un barato mayor |
+| 4 | 1 (26) | 5 (79) | 105 | no | 97 | `der--`: con 26 ya se pasa, 79 no sirve con nada mayor |
+| 5 | 1 (26) | 4 (45) | 71 | sí | 97 | `izq++`: cabe pero no mejora |
+| 6 | 2 (35) | 4 (45) | 80 | sí | 97 | `izq++` |
+| 7 | 3 (42) | 4 (45) | 87 | sí | 97 | `izq++` → izq = der, fin |
+
+Respuesta: **97.000** (Filtros + Huila 1 kg). Se evaluaron 7 pares en lugar de los 28 posibles.
+
+### 13.3 Complejidad
+
+| Función | Tiempo | Espacio | Justificación |
+| :--- | :---: | :---: | :--- |
+| `mejorSemanaBruta` | O(n·k) | O(1) | Dos ciclos: ventanas × días de cada ventana |
+| `mejorSemana` | **O(n)** | O(1) | Cada día entra una vez y sale una vez de la ventana |
+| `parMasCercano` | **O(m log m)** | O(m) | El `sort` cuesta O(m log m); los dos punteros solo O(m) porque en cada paso uno de ellos avanza. Domina el ordenamiento. El espacio es la copia ordenada (para no mutar el catálogo) |
+
+---

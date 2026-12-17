@@ -1,62 +1,94 @@
 /**
- * Reporte de Consola - Café Origen v0.1 (Plantilla Base)
- * Ejecuta este archivo para probar tus funciones: node src/reporte.js
+ * Reporte de negocio por consola - Café Origen v0.1
+ * Ejecutar: node src/reporte.js
  */
 const { ventas } = require("./datos");
 const {
-  valorVenta,
   totalVendido,
-  totalUnidades,
-  ventaMayorValor,
-  ventasDeCiudad,
-  promedioPorVenta,
+  unidadesVendidas,
+  ventaMayor,
+  ticketPromedio,
   ventasValidas,
-  resumenVentas,
   totalPorCiudad,
-  unidadesPorProducto,
+  rankingPorUnidades,
   topProductosPorValor,
+  valorPorProducto,
+  resumenDelDia,
+  valorVenta,
 } = require("./analitica");
 
-console.log("==============================================================");
-console.log("         REPORTE DE ANALÍTICA - CAFÉ ORIGEN v0.1              ");
-console.log("==============================================================\n");
+// ---------------------------------------------------------------------------
+// Utilidades de formato
+// ---------------------------------------------------------------------------
+const ANCHO = 62;
+const pesos = (n) => "$ " + Math.round(n).toLocaleString("es-CO");
+const numero = (n) => n.toLocaleString("es-CO");
+const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+const linea = (etiqueta, valor) => console.log(`  ${etiqueta.padEnd(34, ".")} ${String(valor).padStart(ANCHO - 37)}`);
+const titulo = (texto) => {
+  console.log("\n" + texto.toUpperCase());
+  console.log("-".repeat(ANCHO));
+};
 
-// ----------------------------------------------------------------------------
-// 1. EXPLORACIÓN INICIAL DE DATOS (Minirreto 1)
-// ----------------------------------------------------------------------------
-console.log("--- 1. EXPLORACIÓN DE LA MUESTRA (Minirreto 1) ---");
-console.log("Cantidad de registros:", ventas.length);
-console.log("Primer registro      :", ventas[0]);
-console.log("Último registro      :", ventas.at(-1));
-console.log();
+const fotoOriginal = JSON.stringify(ventas);
 
-// ----------------------------------------------------------------------------
-// 2. INDICADORES CON CICLOS FOR...OF (Minirreto 2)
-// ----------------------------------------------------------------------------
-console.log("--- 2. INDICADORES CON CICLOS (Minirreto 2) ---");
-console.log("Valor primera venta  :", valorVenta(ventas[0]));
-console.log("Total vendido        :", totalVendido(ventas));
-console.log("Total unidades       :", totalUnidades(ventas));
-console.log("Venta mayor valor    :", ventaMayorValor(ventas));
-console.log("Ventas en Medellín   :", ventasDeCiudad(ventas, "Medellín"));
-console.log("Promedio por venta   :", promedioPorVenta(ventas));
-console.log();
+console.log("=".repeat(ANCHO));
+console.log("REPORTE DE VENTAS - CAFÉ ORIGEN v0.1".padStart(49));
+console.log("Muestra de septiembre 2026".padStart(44));
+console.log("=".repeat(ANCHO));
 
-// ----------------------------------------------------------------------------
-// 3. AGRUPACIONES Y RANKINGS CON MÉTODOS DE ARREGLO (Minirreto 3)
-// ----------------------------------------------------------------------------
-console.log("--- 3. AGRUPACIONES Y TOP K CON MÉTODOS (Minirreto 3) ---");
-console.log("Ventas válidas       :", ventasValidas(ventas));
-console.log("Resumen de ventas    :", resumenVentas(ventas));
-console.log("Total por ciudad     :", totalPorCiudad(ventas));
-console.log("Unidades por producto:", unidadesPorProducto(ventas));
-console.log("Top 3 productos ($)  :", topProductosPorValor(ventas, 3));
-console.log();
+// 1. Resumen general --------------------------------------------------------
+titulo("1. Resumen general");
+const mayor = ventaMayor(ventas);
+linea("Registros en la muestra", numero(ventas.length));
+linea("Ventas válidas (cantidad > 0)", numero(ventasValidas(ventas).length));
+linea("Total vendido", pesos(totalVendido(ventas)));
+linea("Unidades vendidas", numero(unidadesVendidas(ventas)));
+linea("Ticket promedio", pesos(ticketPromedio(ventas)));
+linea(
+  "Venta más grande",
+  mayor ? `#${mayor.id} ${mayor.cliente} · ${pesos(valorVenta(mayor))}` : "Sin ventas"
+);
 
-// ----------------------------------------------------------------------------
-// 4. VERIFICACIÓN DE INMUTABILIDAD (Minirreto 4)
-// ----------------------------------------------------------------------------
-console.log("--- 4. VERIFICACIÓN DEL ARREGLO ORIGINAL (Minirreto 4) ---");
-console.log("¿Sigue teniendo 12 registros? :", ventas.length === 12);
-console.log("¿El primero sigue siendo ID 1?:", ventas[0].id === 1);
-console.log("==============================================================");
+// 2. Ventas por ciudad ------------------------------------------------------
+titulo("2. Ventas por ciudad");
+const porCiudad = Object.entries(totalPorCiudad(ventas)).sort((a, b) => b[1] - a[1]);
+const totalGeneral = totalVendido(ventas);
+for (const [ciudad, total] of porCiudad) {
+  const porcentaje = totalGeneral === 0 ? 0 : (total / totalGeneral) * 100;
+  linea(capitalizar(ciudad), `${pesos(total)}  (${porcentaje.toFixed(1)} %)`);
+}
+
+// 3. Unidades por producto --------------------------------------------------
+titulo("3. Unidades por producto");
+for (const [producto, unidades] of rankingPorUnidades(ventas)) {
+  linea(producto, `${numero(unidades)} und.`);
+}
+
+// 4. Top 3 de productos por valor --------------------------------------------
+titulo("4. Top 3 productos por valor vendido");
+const valores = valorPorProducto(ventas);
+topProductosPorValor(ventas, 3).forEach((producto, i) => {
+  linea(`${i + 1}. ${producto}`, pesos(valores[producto]));
+});
+
+// 5. Resumen por día ---------------------------------------------------------
+titulo("5. Resumen por día");
+for (const fecha of ["2026-09-03", "2026-09-07"]) {
+  const dia = resumenDelDia(ventas, fecha);
+  console.log(`  Día ${fecha}`);
+  if (dia.ventas === 0) {
+    console.log("    No se registraron ventas este día (total $ 0, ticket $ 0).");
+    continue;
+  }
+  linea("  Ventas", numero(dia.ventas));
+  linea("  Total", pesos(dia.total));
+  linea("  Unidades", numero(dia.unidades));
+  linea("  Ticket promedio", pesos(dia.ticket));
+}
+
+// Verificación de pureza ------------------------------------------------------
+titulo("Verificación del arreglo original");
+linea("¿Sigue con 12 registros?", ventas.length === 12 ? "sí" : "NO");
+linea("¿Mismo orden y valores?", JSON.stringify(ventas) === fotoOriginal ? "sí" : "NO");
+console.log("=".repeat(ANCHO));

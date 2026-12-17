@@ -223,6 +223,18 @@ function unidadesPorProducto(ventas) {
 }
 
 /**
+ * Diccionario { producto: dineroVendido }.
+ * @param {Array} ventas
+ * @returns {Object}
+ */
+function valorPorProducto(ventas) {
+  return ventasValidas(ventas).reduce((diccionario, venta) => {
+    diccionario[venta.producto] = (diccionario[venta.producto] || 0) + valorVenta(venta);
+    return diccionario;
+  }, {});
+}
+
+/**
  * Ranking de productos por unidades: [[producto, unidades], ...] de mayor a menor.
  * @param {Array} ventas
  * @returns {Array<[string, number]>}
@@ -240,14 +252,44 @@ function rankingPorUnidades(ventas) {
  * @returns {Array<string>}
  */
 function topProductosPorValor(ventas, k) {
-  const valorPorProducto = ventasValidas(ventas).reduce((diccionario, venta) => {
-    diccionario[venta.producto] = (diccionario[venta.producto] || 0) + valorVenta(venta);
-    return diccionario;
-  }, {});
-  return [...Object.entries(valorPorProducto)]
+  return [...Object.entries(valorPorProducto(ventas))]
     .sort((a, b) => b[1] - a[1])
     .slice(0, k)
     .map(([producto]) => producto);
+}
+
+// ============================================================================
+// MINIRRETO 4: Reporte v0.1
+// ============================================================================
+
+/**
+ * Ventas registradas en una fecha ("AAAA-MM-DD"). Devuelve un arreglo nuevo;
+ * si el día no tuvo ventas devuelve [] (y los indicadores sobre [] dan 0 / null).
+ * @param {Array} ventas
+ * @param {string} fecha
+ * @returns {Array}
+ */
+function ventasDelDia(ventas, fecha) {
+  return ventas.filter((venta) => venta.fecha === fecha.trim());
+}
+
+/**
+ * Resumen de indicadores de un día. Nunca devuelve NaN: con un día sin ventas
+ * todos los valores quedan en 0 y la venta mayor en null.
+ * @param {Array} ventas
+ * @param {string} fecha
+ * @returns {{fecha: string, ventas: number, total: number, unidades: number, ticket: number, mayor: Object|null}}
+ */
+function resumenDelDia(ventas, fecha) {
+  const delDia = ventasDelDia(ventas, fecha);
+  return {
+    fecha,
+    ventas: ventasValidas(delDia).length,
+    total: totalVendido(delDia),
+    unidades: unidadesVendidas(delDia),
+    ticket: ticketPromedio(delDia),
+    mayor: ventaMayor(delDia),
+  };
 }
 
 module.exports = {
@@ -273,6 +315,10 @@ module.exports = {
   resumenVentas,
   totalPorCiudad,
   unidadesPorProducto,
+  valorPorProducto,
   rankingPorUnidades,
   topProductosPorValor,
+  // MiniReto 4
+  ventasDelDia,
+  resumenDelDia,
 };

@@ -192,4 +192,38 @@ Resultado del programa: el registro completo `{ id: 10, cliente: "C07", producto
 ## 5. Verificación del reporte y pureza de funciones (Minirreto 4)
 
 - **¿Cómo comprobaste que el arreglo `ventas` original no fue modificado?**:
-- **Comando para ejecutar el reporte**:
+  1. Antes de llamar cualquier función se guarda una "foto" del arreglo con `JSON.stringify(ventas)`; al final se compara con una nueva foto. Si una función hubiera cambiado un valor, el orden o la cantidad de registros, las fotos serían distintas. Lo hacen `src/reporte.js` (última sección) y `src/verificar.js`.
+  2. Revisión del código: ninguna función asigna sobre `venta.*` ni usa `push`/`sort`/`splice` sobre el arreglo recibido. Los únicos `.sort()` se aplican a copias (`[...Object.entries(...)]`).
+- **Comando para ejecutar el reporte**: `node src/reporte.js`
+- **Otros comandos**: `node src/explorar.js`, `node src/pruebas.js`, `node src/verificar.js`, `node src/depuracion.js`.
+- **Resultado**: las 5 secciones salen sin `NaN`, sin `undefined` y sin grupos duplicados (`node src/reporte.js | grep -E "NaN|undefined"` no encuentra nada).
+
+---
+
+## 6. Registro de depuración (Minirreto 4)
+
+Ambos errores se reproducen con `node src/depuracion.js`, que ejecuta una versión preliminar defectuosa y la versión del motor con la misma entrada.
+
+### Error 1: "Bogotá aparecía dos veces"
+
+| Paso | Detalle |
+| :--- | :--- |
+| **Síntoma** | En el reporte por ciudad aparecen dos filas de Bogotá, cada una con una parte del total. |
+| **Entrada que lo produce** | La muestra más una venta exportada con la ciudad `"Bogotá "` (espacio al final). Con `"bogotá"` en minúscula pasa lo mismo si no se usa `toLowerCase()`, como ocurre en la muestra con `"medellín"`. |
+| **Hipótesis** | La agrupación usa el texto de la ciudad como clave sin normalizarlo por completo; para un objeto `"Bogotá"` y `"Bogotá "` son claves distintas. |
+| **Prueba realizada** | Se agrupó la entrada con la versión preliminar (`toLowerCase()` sin `trim()`) y se imprimieron las claves con `JSON.stringify`, que deja ver el espacio: `"bogotá"` y `"bogotá "`. |
+| **Causa** | Falta `trim()` en la clave del diccionario. |
+| **Corrección** | Toda comparación y agrupación pasa por `normalizarCiudad(ciudad) = ciudad.trim().toLowerCase()`. Con la misma entrada, `totalPorCiudad` devuelve 4 ciudades y `bogotá` suma las 5 ventas (396.000). |
+
+### Error 2: "El ticket promedio daba NaN cuando filtraba un día sin ventas"
+
+| Paso | Detalle |
+| :--- | :--- |
+| **Síntoma** | Al pedir el resumen de un día sin ventas, el ticket promedio muestra `NaN`. |
+| **Entrada que lo produce** | `ventasDelDia(ventas, "2026-09-07")` devuelve `[]`; ese arreglo vacío se pasa al cálculo del ticket. |
+| **Hipótesis** | El promedio divide entre la cantidad de ventas sin comprobar que sea mayor que 0: `0 / 0` es `NaN` en JavaScript. |
+| **Prueba realizada** | `console.log` estratégico de `total` y `lista.length` dentro de la versión preliminar: `total = 0`, `length = 0`, resultado `NaN`. |
+| **Causa** | División entre cero. Además, la preliminar divide entre `lista.length` e incluye la venta con cantidad 0: el 2026-09-04 da 60.000 en vez de 120.000. |
+| **Corrección** | `ticketPromedio` cuenta solo las ventas válidas y, si el contador es 0, devuelve 0 antes de dividir. En el reporte, un día sin ventas muestra el mensaje "No se registraron ventas este día". |
+
+---

@@ -324,3 +324,53 @@ Como la estimación de 100.000 era menor a dos minutos, se ejecutó: **tiempo re
 El reporte de clientes recurrentes revisa la lista "todos contra todos": por cada venta vuelve a leer todas las demás para ver si el cliente se repite. Con 12 ventas son 66 revisiones y no se nota. Pero cada vez que las ventas se duplican, el trabajo se multiplica por cuatro: con 16.000 ventas tardó menos de un segundo, con 100.000 tardó 45 segundos y con 1.000.000 tardaría más de una hora. El problema no es el computador, es la forma de buscar. La solución es llevar una "libreta" de clientes ya vistos y leer cada venta una sola vez. Así el tiempo crece al mismo ritmo que las ventas y no cuatro veces más rápido.
 
 ---
+
+## 9. Tiempo, memoria y cadenas de métodos (MiniReto 7)
+
+### 9.1 Las dos versiones (`src/analitica.js`)
+- `totalCiudadCadena(ventas, ciudad)`: `map` (normaliza la ciudad) → `filter` (válidas de la ciudad) → `map` (valor) → `reduce` (suma).
+- `totalCiudadUnaPasada(ventas, ciudad)`: un solo `for...of` que normaliza, compara y acumula en la misma vuelta.
+
+### 9.2 Mismo resultado
+`node src/compararCiudad.js` genera 10.000 ventas y compara ambas versiones para las 6 ciudades del generador, para `" BOGOTÁ "` (mayúsculas y espacios) y para una ciudad sin ventas (`"Tunja"` → 0). **Todas OK**: devuelven exactamente el mismo valor.
+
+### 9.3 Recorridos y arreglos intermedios (10.000 ventas, ciudad Medellín)
+
+| Versión | Recorridos completos | Visitas a elementos | Arreglos nuevos | Tiempo Big O | Espacio Big O | Tiempo medido |
+| :--- | :---: | ---: | :--- | :---: | :---: | ---: |
+| Cadena | 4 (2 sobre n y 2 sobre los ≈1.700 de Medellín) | 23.378 | 3: 10.000 + 1.689 + 1.689 elementos, más 10.000 objetos copiados por el `{ ...venta }` | O(n) | **O(n)** | ≈ 0,6–0,8 ms |
+| Una pasada | 1 | 10.000 | 0 (solo la variable `total`) | O(n) | **O(1)** | ≈ 0,3–0,4 ms |
+
+### 9.4 ¿Por qué ambas son O(n) aunque una recorra el arreglo 4 veces?
+En el peor caso (todas las ventas son de la ciudad buscada) la cadena hace n + n + n + n = **4n** visitas; la de una pasada hace **n**. Big O describe cómo **crece** el trabajo cuando crece n, no el número exacto de pasos. Si n se multiplica por 10, 4n también se multiplica por 10, igual que n. Por la regla de simplificación, **las constantes multiplicativas se eliminan**: O(4n) = O(n). La constante sí se nota en el reloj: la cadena tardó alrededor del doble. La clase es la misma, pero el costo real no.
+
+La diferencia que sí cambia de clase está en la **memoria**: la cadena crea arreglos proporcionales a n (O(n)), mientras que la de una pasada usa unas pocas variables sin importar n (O(1)).
+
+### 9.5 Complejidad espacial de todas las funciones del motor
+Memoria **adicional** (sin contar la entrada). n = ventas, c = ciudades distintas, p = productos distintos, r = clientes recurrentes, k = tamaño del Top.
+
+| Función | Espacio | Por qué |
+| :--- | :---: | :--- |
+| `valorVenta`, `normalizarCiudad` | O(1) | Una multiplicación / un texto del tamaño de la ciudad, que no depende de n |
+| `totalVendido`, `unidadesVendidas`, `ventaMayor`, `ticketPromedio`, `ventasPorCiudad` | O(1) | Solo acumuladores, contadores o una referencia al candidato |
+| `totalCiudadUnaPasada` (= `totalCiudad`) | O(1) | Una variable `total` |
+| `primeraVenta` y versiones instrumentadas | O(1) | Variables sueltas y el contador |
+| `ventasDeCiudad` | O(n) | El arreglo resultado puede tener hasta n ventas |
+| `ventasValidas` | O(n) | `filter` crea un arreglo de hasta n elementos |
+| `totalVendidoM`, `unidadesVendidasM`, `ventasPorCiudadM` | O(n) | `filter` (y `map`) crean arreglos intermedios de hasta n |
+| `totalCiudadCadena` | O(n) | 3 arreglos intermedios + n objetos copiados |
+| `resumenVentas` | O(n) | Un objeto resumido por cada venta válida |
+| `ventasDelDia`, `resumenDelDia` | O(n) | El arreglo del día puede tener hasta n ventas |
+| **`totalPorCiudad`** | **O(n)** (el diccionario es O(c)) | ⚠️ El diccionario solo tiene c claves (4–6 ciudades), pero antes del `reduce` se llama a `ventasValidas`, que copia hasta n ventas. Si la validez se revisara dentro del `reduce`, bajaría a **O(c)** |
+| `unidadesPorProducto`, `valorPorProducto` | O(n) (diccionario O(p)) | Mismo caso que `totalPorCiudad` |
+| **`topProductosPorValor`** | **O(n + p)** | ⚠️ `ventasValidas` O(n) + diccionario O(p) + `Object.entries` O(p) + copia para ordenar O(p) + `slice` O(k). Sin el filtro intermedio sería O(p). Si cada venta fuera de un producto distinto, p = n |
+| `rankingPorUnidades` | O(n + p) | Igual que el anterior, sin el `slice` |
+| `clientesRecurrentes` | O(r) ⊆ O(n) | El arreglo de recurrentes (en tiempo es O(n²)) |
+
+### 9.6 Decisión: ¿qué versión de `totalCiudad` queda en el motor?
+**Queda `totalCiudadUnaPasada`** (exportada como `totalCiudad`).
+- **Recursos**: el marketplace correrá en un servidor con memoria limitada. La cadena crea en cada llamada tres arreglos y una copia de cada venta; con 1.000.000 de ventas serían millones de objetos temporales que el recolector de basura debe limpiar. La una pasada usa memoria constante y en la medición fue cerca de 2 veces más rápida.
+- **Legibilidad**: la cadena se lee muy bien, pero el ciclo de una pasada son 5 líneas con una sola condición clara; no se pierde comprensión. Para listas pequeñas (catálogo, ciudades, entradas de un diccionario) se siguen usando métodos encadenados, donde el costo es irrelevante.
+- `totalCiudadCadena` se conserva en el código solo como referencia de la comparación.
+
+---

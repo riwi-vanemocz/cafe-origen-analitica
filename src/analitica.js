@@ -316,6 +316,52 @@ function clientesRecurrentes(ventas) {
   return recurrentes;
 }
 
+// ============================================================================
+// MINIRRETO 7: Tiempo, memoria y cadenas de métodos
+// ============================================================================
+
+/**
+ * Total vendido en una ciudad con una CADENA de métodos:
+ * map (normaliza) -> filter (válidas de la ciudad) -> map (valor) -> reduce (suma).
+ * Tiempo O(n): hasta 4 recorridos. Espacio O(n): crea 3 arreglos intermedios
+ * (y n objetos copiados en el primer map).
+ * @param {Array} ventas
+ * @param {string} ciudad
+ * @returns {number}
+ */
+function totalCiudadCadena(ventas, ciudad) {
+  const buscada = normalizarCiudad(ciudad);
+  return ventas
+    .map((venta) => ({ ...venta, ciudad: normalizarCiudad(venta.ciudad) }))
+    .filter((venta) => venta.cantidad > 0 && venta.ciudad === buscada)
+    .map((venta) => valorVenta(venta))
+    .reduce((total, valor) => total + valor, 0);
+}
+
+/**
+ * Total vendido en una ciudad con UN SOLO recorrido y sin arreglos intermedios.
+ * Tiempo O(n), espacio O(1).
+ * @param {Array} ventas
+ * @param {string} ciudad
+ * @returns {number}
+ */
+function totalCiudadUnaPasada(ventas, ciudad) {
+  const buscada = normalizarCiudad(ciudad);
+  let total = 0;
+  for (const venta of ventas) {
+    if (venta.cantidad > 0 && normalizarCiudad(venta.ciudad) === buscada) {
+      total += venta.cantidad * venta.precio;
+    }
+  }
+  return total;
+}
+
+/**
+ * Versión que queda en el motor (decisión del MiniReto 7): una pasada.
+ * Misma legibilidad razonable con un ciclo corto, y memoria constante.
+ */
+const totalCiudad = totalCiudadUnaPasada;
+
 module.exports = {
   // Utilidades
   valorVenta,
@@ -347,4 +393,8 @@ module.exports = {
   resumenDelDia,
   // MiniReto 6
   clientesRecurrentes,
+  // MiniReto 7
+  totalCiudadCadena,
+  totalCiudadUnaPasada,
+  totalCiudad,
 };

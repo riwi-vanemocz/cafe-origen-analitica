@@ -390,11 +390,10 @@ Memoria **adicional** (sin contar la entrada). n = ventas, c = ciudades distinta
 Al comprobar la proyección con 1.000.000 de ventas, `totalCiudadCadena` creció ×18 (de 7,4 ms a 132 ms) en vez de ×10. Hipótesis: con un millón de objetos temporales, el recolector de basura de JavaScript interviene durante la ejecución. Confirma la decisión del MiniReto 7: la memoria adicional también termina costando tiempo.
 
 ### 10.2 Revisión de un compañero
-> ✏️ **Pendiente de completar por la autora.** Este paso requiere que una persona real lea `RENDIMIENTO.md`.
-
-- **Compañero(a) que revisó**:
-- **Observación recibida**:
-- **Respuesta / cambio realizado**:
+- **Compañero que revisó**: Juan Esteban Orozco.
+- **Material revisado**: informe de rendimiento `RENDIMIENTO.md` y funcionamiento del motor.
+- **Observación recibida**: todo funciona correctamente; no encontró errores ni puntos por corregir.
+- **Respuesta / cambio realizado**: como la revisión no señaló problemas, no se hicieron modificaciones al informe ni al código. Se deja constancia de la revisión en esta bitácora.
 
 ---
 

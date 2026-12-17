@@ -417,6 +417,101 @@ function clientesRecurrentesMap(ventas) {
   return recurrentes;
 }
 
+// ============================================================================
+// MINIRRETO 10: Combos de regalo (complementos) y frecuencias
+// ============================================================================
+
+/**
+ * Combo de regalo por FUERZA BRUTA: prueba todos los pares (i, j) con i < j.
+ * Tiempo O(m²) con m = productos del catálogo; espacio O(1).
+ * @param {Array<{producto: string, precio: number}>} catalogo
+ * @param {number} valor - Valor de la tarjeta regalo.
+ * @returns {Array|null} Los dos productos o null si no existe combinación.
+ */
+function comboRegaloBruta(catalogo, valor) {
+  for (let i = 0; i < catalogo.length; i++) {
+    for (let j = i + 1; j < catalogo.length; j++) {
+      if (catalogo[i].precio + catalogo[j].precio === valor) {
+        return [catalogo[i], catalogo[j]];
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Combo de regalo OPTIMIZADO con un Map de precios ya vistos (búsqueda del complemento).
+ * Para cada producto se pregunta si ya apareció su complemento (valor - precio).
+ * Recorre el catálogo una sola vez: tiempo O(m), espacio O(m).
+ * Como se pregunta ANTES de guardar el producto actual, los dos productos siempre son distintos.
+ * @param {Array<{producto: string, precio: number}>} catalogo
+ * @param {number} valor
+ * @returns {Array|null} [productoAnterior, productoActual] o null.
+ */
+function comboRegalo(catalogo, valor) {
+  const vistosPorPrecio = new Map(); // precio -> producto
+  for (const item of catalogo) {
+    const complemento = valor - item.precio;
+    if (vistosPorPrecio.has(complemento)) {
+      return [vistosPorPrecio.get(complemento), item];
+    }
+    if (!vistosPorPrecio.has(item.precio)) {
+      vistosPorPrecio.set(item.precio, item);
+    }
+  }
+  return null;
+}
+
+/**
+ * Producto estrella de cada ciudad: el que más veces aparece en sus ventas válidas.
+ * Conteo de frecuencias con un Map por ciudad (ciudad -> Map producto -> apariciones).
+ * Desempate: gana el producto que apareció PRIMERO en las ventas de esa ciudad
+ * (el Map conserva el orden de inserción y solo se reemplaza con un conteo estrictamente mayor).
+ * Tiempo O(n + c·p) = O(n); espacio O(c·p).
+ * @param {Array} ventas
+ * @returns {Object} { ciudadNormalizada: { producto, apariciones } }
+ */
+function productoEstrellaPorCiudad(ventas) {
+  const frecuencias = new Map();
+  for (const venta of ventas) {
+    if (venta.cantidad <= 0) continue;
+    const ciudad = normalizarCiudad(venta.ciudad);
+    if (!frecuencias.has(ciudad)) frecuencias.set(ciudad, new Map());
+    const productos = frecuencias.get(ciudad);
+    productos.set(venta.producto, (productos.get(venta.producto) || 0) + 1);
+  }
+  const estrellas = {};
+  for (const [ciudad, productos] of frecuencias) {
+    let mejor = null;
+    for (const [producto, apariciones] of productos) {
+      if (mejor === null || apariciones > mejor.apariciones) {
+        mejor = { producto, apariciones };
+      }
+    }
+    estrellas[ciudad] = mejor;
+  }
+  return estrellas;
+}
+
+/**
+ * Primer cliente (en el orden de las ventas) que compró una sola vez en todo el historial.
+ * Dos recorridos y un Map: 1) contar compras válidas por cliente; 2) devolver el
+ * primero con conteo 1. Las ventas con cantidad 0 no cuentan como compra.
+ * Tiempo O(n); espacio O(u).
+ * @param {Array} ventas
+ * @returns {string|null}
+ */
+function primerClienteUnico(ventas) {
+  const compras = new Map();
+  for (const venta of ventas) {
+    if (venta.cantidad > 0) compras.set(venta.cliente, (compras.get(venta.cliente) || 0) + 1);
+  }
+  for (const venta of ventas) {
+    if (venta.cantidad > 0 && compras.get(venta.cliente) === 1) return venta.cliente;
+  }
+  return null;
+}
+
 module.exports = {
   // Utilidades
   valorVenta,
@@ -456,4 +551,9 @@ module.exports = {
   clientesRecurrentesSet,
   comprasPorCliente,
   clientesRecurrentesMap,
+  // MiniReto 10
+  comboRegaloBruta,
+  comboRegalo,
+  productoEstrellaPorCiudad,
+  primerClienteUnico,
 };

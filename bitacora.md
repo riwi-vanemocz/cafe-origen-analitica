@@ -447,3 +447,54 @@ Al comprobar la proyección con 1.000.000 de ventas, `totalCiudadCadena` creció
 - Se gasta memoria proporcional a los datos para no repetir trabajo: el `Set` "recuerda" lo que ya se vio y por eso cada venta se lee una sola vez. Es un buen intercambio: la memoria crece linealmente, mientras que el tiempo ahorrado crece cuadráticamente.
 
 ---
+
+## 12. Combos de regalo y frecuencias (MiniReto 10)
+
+Archivos: `src/catalogo.js` (catálogo de 8 productos como arreglo de objetos) y funciones en `src/analitica.js`. Pruebas: `node src/probarCombos.js` (todas OK).
+
+### 12.1 `comboRegalo(catalogo, valor)`: dos productos distintos que sumen exactamente el valor de la tarjeta
+- **Fuerza bruta** (`comboRegaloBruta`): dos ciclos anidados prueban todos los pares i < j. Con m productos hace m(m−1)/2 comparaciones → **O(m²)** en tiempo, O(1) en espacio. Con 8 productos son 28 pares.
+- **Optimizada** (`comboRegalo`), patrón de **búsqueda del complemento**: para cada producto se calcula `complemento = valor − precio` y se pregunta al `Map` de precios ya vistos si ese complemento apareció. Si sí, ese es el par; si no, se guarda el precio actual. Un recorrido → **O(m)** en tiempo, **O(m)** en espacio (el `Map`). Como se pregunta *antes* de guardar el producto actual, nunca se empareja un producto consigo mismo (con 84.000 = 2 × 42.000 devuelve `null`).
+
+| Valor | Resultado (ambas versiones) |
+| ---: | :--- |
+| 87.000 | Origen Huila 500 g (42.000) + Origen Sierra 500 g (45.000) ✔ |
+| 61.000 | Origen Nariño 250 g (26.000) + Taza de cerámica (35.000) ✔ |
+| 50.000 | `null`: ningún par suma 50.000 ✔ |
+| catálogo vacío | `null` ✔ |
+
+**Traza de la versión optimizada para 87.000**
+
+| Paso | Producto | Precio | Complemento (87.000 − precio) | ¿Complemento en el Map? | Map después del paso |
+| ---: | :--- | ---: | ---: | :---: | :--- |
+| 1 | Origen Nariño 250 g | 26.000 | 61.000 | no | {26.000} |
+| 2 | Origen Huila 500 g | 42.000 | 45.000 | no | {26.000, 42.000} |
+| 3 | Origen Sierra 500 g | 45.000 | 42.000 | **sí** → devuelve [Huila 500 g, Sierra 500 g] | — |
+
+Encontró la respuesta en el tercer producto, sin volver atrás: en el peor caso lee los 8 productos una sola vez.
+
+### 12.2 `productoEstrellaPorCiudad(ventas)`: patrón de **conteo de frecuencias**
+- Un `Map` por ciudad normalizada (`ciudad → Map(producto → apariciones)`), llenado en un solo recorrido de las ventas válidas. Luego, para cada ciudad, se elige el producto con más apariciones.
+- **Regla de desempate (documentada)**: si dos productos empatan, gana el que **apareció primero** en las ventas de esa ciudad. El `Map` conserva el orden de inserción y el candidato solo se reemplaza con un conteo **estrictamente mayor**. Ejemplo real: en Cali, Prensa francesa (id 3) y Origen Sierra (id 9) tienen 1 aparición cada una; gana Prensa francesa. La venta en 0 de Cali (id 8) no cuenta.
+- Resultado Día 1: medellín → Origen Huila 500 g (2); bogotá → Origen Nariño 250 g (3); cali → Prensa francesa (1, desempate); pereira → Origen Huila 500 g (1).
+- Arreglo vacío → `{}`.
+
+### 12.3 `primerClienteUnico(ventas)`: dos recorridos + `Map`
+1. Primer recorrido: `Map` cliente → número de compras válidas.
+2. Segundo recorrido, **en el orden de las ventas**: devuelve el primer cliente cuyo conteo es 1.
+- Datos del Día 1: C01, C02 y C03 se repiten; el primero que compró una sola vez es **C04** (id 5). ✔
+- Decisión: una venta con cantidad 0 no es una compra (C06 no se considera cliente para el cupón).
+- Casos borde: arreglo vacío → `null`; todos recurrentes → `null`.
+
+### 12.4 Complejidad de las tres funciones
+
+| Función | Tiempo | Espacio | Justificación |
+| :--- | :---: | :---: | :--- |
+| `comboRegalo` | **O(m)** | O(m) | Un recorrido del catálogo; `Map.has/get/set` son O(1) promedio |
+| `comboRegaloBruta` (referencia) | O(m²) | O(1) | Doble ciclo sobre los pares |
+| `productoEstrellaPorCiudad` | **O(n)** | O(c·p) | Un recorrido de ventas con conteo O(1); elegir el máximo recorre c·p entradas, que no dependen de n |
+| `primerClienteUnico` | **O(n)** | O(u) | Dos recorridos: O(2n) = O(n); el `Map` guarda cada cliente distinto |
+
+Medición: `primerClienteUnico` + `productoEstrellaPorCiudad` con 100.000 ventas generadas ≈ 25 ms en total.
+
+---

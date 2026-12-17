@@ -272,3 +272,55 @@ Pregunta: si n se multiplica por 10, ¿cuánto se multiplican las operaciones?
 Las constantes (2n, 3n) no cambian la clase: con n grande lo que importa es que el trabajo crece en la misma proporción que los datos.
 
 ---
+
+## 8. El reporte que se volvió lento (MiniReto 6)
+
+### 8.1 Verificación
+`clientesRecurrentes(ventas)` con los 12 datos del Día 1 devuelve `["C01", "C02", "C03"]`. **Correcto.** Se ejecuta con `node src/medirRecurrentes.js`.
+
+### 8.2 Traza con 5 ventas
+Ventas: `[C01, C02, C03, C01, C04]` (ids 1 a 5).
+
+| i (cliente) | j recorre | comparaciones | ¿coincide? |
+| :--- | :--- | ---: | :--- |
+| 0 (C01) | 1, 2, 3, 4 | 4 | sí con j = 3 → `includes` sobre `[]` → push C01 |
+| 1 (C02) | 2, 3, 4 | 3 | no |
+| 2 (C03) | 3, 4 | 2 | no |
+| 3 (C01) | 4 | 1 | no |
+| 4 (C04) | — | 0 | — |
+| **Total** | | **10** | resultado `["C01"]` |
+
+**Generalización**: la venta i se compara con las n − 1 − i siguientes: (n−1) + (n−2) + … + 1 + 0 = **n(n−1)/2** comparaciones. Con 5 ventas: 5·4/2 = 10 ✔. Medido con el contador: 1.000 → 499.500, 2.000 → 1.999.000, 4.000 → 7.998.000; coincide exactamente con n(n−1)/2. Como n(n−1)/2 = n²/2 − n/2, el término dominante es n² → **O(n²)**.
+
+### 8.3 Tiempos medidos (`console.time` / `console.timeEnd`)
+
+| n | Tiempo | Factor al duplicar n |
+| ---: | ---: | :--- |
+| 1.000 | 4,5 ms | — |
+| 2.000 | 12,5 ms | ×2,77 |
+| 4.000 | 55,5 ms | ×4,43 |
+| 8.000 | 215,1 ms | ×3,88 |
+| 16.000 | 749,6 ms | ×3,48 |
+
+### 8.4 Análisis
+Cuando n se duplica, el tiempo se multiplica **aproximadamente por 4** (×4,43, ×3,88, ×3,48). Es lo que predice O(n²): (2n)² = 4n². Con tamaños pequeños (1.000 → 2.000) el factor sale más bajo porque los tiempos de pocos milisegundos están dominados por el arranque y la optimización del motor de JavaScript. Una función lineal habría dado ×2.
+
+### 8.5 Estimaciones
+Con O(n²), tiempo ≈ c · n². Con la medición de 16.000: c = 749,6 ms / 16.000² ≈ 2,93 × 10⁻⁶ ms.
+
+| n | Estimación | Cálculo |
+| ---: | ---: | :--- |
+| 100.000 | **29,3 s** | 749,6 ms × (100.000 / 16.000)² = 749,6 × 39,06 |
+| 1.000.000 | **48,8 min** | 749,6 ms × (1.000.000 / 16.000)² = 749,6 × 3.906 |
+
+Como la estimación de 100.000 era menor a dos minutos, se ejecutó: **tiempo real 45,4 s** (55 % más que lo estimado). La diferencia viene del costo oculto de `includes` (siguiente punto) y de que con 100.000 ventas los datos ya no caben en la memoria rápida del procesador. Recalculando con la medición real de 100.000: 1.000.000 ≈ 45,4 s × 10² ≈ **76 minutos (≈ 1,3 horas)**. En cualquier caso, más de 45 minutos para un solo reporte.
+
+### 8.6 Costo oculto: `recurrentes.includes`
+`includes` no es una operación de un paso: recorre el arreglo `recurrentes` desde el inicio hasta encontrar el cliente. Se ejecuta cada vez que dos ventas tienen el mismo cliente.
+- **Medido**: con 4.000 ventas se llamó 5.978 veces y recorrió en total 3.992.041 posiciones. Eso suma la mitad de trabajo extra sobre las 7.998.000 comparaciones del doble ciclo.
+- **Peor caso**: si hay c clientes y cada uno compra n/c veces, hay ≈ n²/(2c) pares coincidentes y cada `includes` puede recorrer hasta c elementos: ≈ n²/(2c) · c = n²/2 pasos más. El costo total queda en **O(n²) + O(n²) = O(n²)** (se mantiene la clase, pero puede casi duplicar el tiempo). Si `includes` se llamara en cada comparación, el peor caso sería O(n² · r), con r el número de recurrentes: hasta **O(n³)**. Solo el `&&` (que evalúa `includes` únicamente cuando los clientes coinciden) evita que sea peor.
+
+### 8.7 Conclusión para la gerente
+El reporte de clientes recurrentes revisa la lista "todos contra todos": por cada venta vuelve a leer todas las demás para ver si el cliente se repite. Con 12 ventas son 66 revisiones y no se nota. Pero cada vez que las ventas se duplican, el trabajo se multiplica por cuatro: con 16.000 ventas tardó menos de un segundo, con 100.000 tardó 45 segundos y con 1.000.000 tardaría más de una hora. El problema no es el computador, es la forma de buscar. La solución es llevar una "libreta" de clientes ya vistos y leer cada venta una sola vez. Así el tiempo crece al mismo ritmo que las ventas y no cuatro veces más rápido.
+
+---

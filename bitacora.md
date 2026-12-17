@@ -16,17 +16,22 @@
 
 ## 2. Casos borde detectados en los datos (Minirreto 1)
 
-### Hallazgo 1:
-- **Descripción**: 
-  En la cantidad de productos hay datos como 0, es un caso borde que hay que tener en cuenta porque puede afectar los calculos.
-- **¿Cómo se debe tratar en el análisis?**:
-  Con una funcion validar que el arreglo no este vacio.
+### Hallazgo 1: ventas con cantidad 0
+- **Descripción**: La venta `id 8` (C06, Origen Huila 500 g, Cali) tiene `cantidad: 0`. No es una venta real: puede ser un pedido cancelado o un error de captura. Si se cuenta, infla el número de ventas y baja el ticket promedio.
+- **Decisión**: Una venta es **válida** solo si `cantidad > 0`. Las ventas con cantidad 0 se excluyen de totales, conteos, promedios, agrupaciones y rankings. No se borran de `datos.js`: el filtro se hace dentro de cada función.
 
-### Hallazgo 2:
-- **Descripción**:
-  En la ciudad hay varios datos escritos de forma variada aunque se tratan del mismo dato.
-- **¿Cómo se debe tratar en el análisis?**:
-  Normalizando los datos de la ciudad.
+### Hallazgo 2: la misma ciudad escrita de formas distintas
+- **Descripción**: La venta `id 5` dice `"medellín"` en minúscula y las demás `"Medellín"`. Para JavaScript son textos distintos, así que al agrupar aparecerían dos Medellín. Una exportación de hojas de cálculo también puede traer espacios sobrantes (`"Bogotá "`).
+- **Decisión**: Antes de comparar o agrupar, toda ciudad se normaliza con `ciudad.trim().toLowerCase()`. Las claves de los diccionarios quedan en minúscula (`medellín`, `bogotá`, `cali`, `pereira`).
+
+### Hallazgo 3: clientes que aparecen varias veces
+- **Descripción**: `C01` aparece 3 veces (ids 1, 4, 11), `C02` 2 veces (ids 2, 7) y `C03` 2 veces (ids 3, 9). A primera vista parecen registros duplicados.
+- **Decisión**: **No son duplicados**: cada registro tiene un `id` distinto, fecha o producto distinto. Son compras repetidas del mismo cliente (clientes recurrentes). Se conservan todas; el identificador único de una venta es `id`, no `cliente`. Más adelante se usan para el reporte de clientes recurrentes.
+
+### Hallazgo 4: el producto incluye la presentación
+- **Descripción**: `"Origen Huila 500 g"` mezcla el nombre del café y el tamaño del empaque.
+- **Decisión**: Se trata el texto completo como el nombre del producto (500 g y 1 kg son productos distintos con precio distinto). Se agrupa por el texto exacto.
+
 ---
 
 ## 3. Patrones con ciclos manuales (Minirreto 2)

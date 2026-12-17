@@ -374,3 +374,22 @@ Memoria **adicional** (sin contar la entrada). n = ventas, c = ciudades distinta
 - `totalCiudadCadena` se conserva en el código solo como referencia de la comparación.
 
 ---
+
+## 10. Analítica v0.2: informe de rendimiento (MiniReto 8)
+
+- Se creó `RENDIMIENTO.md` con la tabla de **todas** las funciones del motor (Día 1, clientes recurrentes y versiones de `totalCiudad`): qué hace, complejidad temporal y espacial, justificación con el código y medición con 10.000 ventas (`node src/medirMotor.js`).
+- **Proyección** a 1.000.000 de ventas calculada con las mediciones (×100 para lineales, ×10.000 para cuadráticas) y comprobada ejecutando las lineales con 1.000.000 de ventas reales.
+- **Riesgos**: `clientesRecurrentes` es el mayor riesgo (O(n²), ≈ 1 hora con un millón de ventas).
+- **Plan de optimización**: el trabajo repetido es comparar todos contra todos y volver a buscar en `recurrentes` con `includes`. La información que conviene guardar es el conjunto de clientes ya vistos (`Set`) o el conteo por cliente (`Map`).
+
+### 10.1 Hallazgo inesperado durante la medición
+Al comprobar la proyección con 1.000.000 de ventas, `totalCiudadCadena` creció ×18 (de 7,4 ms a 132 ms) en vez de ×10. Hipótesis: con un millón de objetos temporales, el recolector de basura de JavaScript interviene durante la ejecución. Confirma la decisión del MiniReto 7: la memoria adicional también termina costando tiempo.
+
+### 10.2 Revisión de un compañero
+> ✏️ **Pendiente de completar por la autora.** Este paso requiere que una persona real lea `RENDIMIENTO.md`.
+
+- **Compañero(a) que revisó**:
+- **Observación recibida**:
+- **Respuesta / cambio realizado**:
+
+---

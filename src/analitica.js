@@ -362,6 +362,61 @@ function totalCiudadUnaPasada(ventas, ciudad) {
  */
 const totalCiudad = totalCiudadUnaPasada;
 
+// ============================================================================
+// MINIRRETO 9: Clientes recurrentes en tiempo lineal (Set y Map)
+// ============================================================================
+
+/**
+ * Clientes que compraron más de una vez, con dos Set.
+ * `vistos` guarda los clientes ya leídos; si un cliente ya estaba, va a `recurrentes`.
+ * `has` y `add` son O(1) promedio -> un solo recorrido.
+ * Tiempo O(n), espacio O(u) (u = clientes distintos, u ≤ n).
+ * El orden del resultado es el de la SEGUNDA compra de cada cliente.
+ * @param {Array} ventas
+ * @returns {string[]}
+ */
+function clientesRecurrentesSet(ventas) {
+  const vistos = new Set();
+  const recurrentes = new Set();
+  for (const venta of ventas) {
+    if (vistos.has(venta.cliente)) {
+      recurrentes.add(venta.cliente); // si ya estaba, Set no lo duplica
+    } else {
+      vistos.add(venta.cliente);
+    }
+  }
+  return [...recurrentes];
+}
+
+/**
+ * Conteo de compras por cliente: Map cliente -> número de compras (registros).
+ * Tiempo O(n), espacio O(u).
+ * @param {Array} ventas
+ * @returns {Map<string, number>}
+ */
+function comprasPorCliente(ventas) {
+  const conteo = new Map();
+  for (const venta of ventas) {
+    conteo.set(venta.cliente, (conteo.get(venta.cliente) || 0) + 1);
+  }
+  return conteo;
+}
+
+/**
+ * Clientes recurrentes obtenidos del Map de comprasPorCliente (conteo > 1).
+ * Tiempo O(n + u) = O(n), espacio O(u).
+ * El orden es el de la PRIMERA compra de cada cliente (orden de inserción del Map).
+ * @param {Array} ventas
+ * @returns {string[]}
+ */
+function clientesRecurrentesMap(ventas) {
+  const recurrentes = [];
+  for (const [cliente, compras] of comprasPorCliente(ventas)) {
+    if (compras > 1) recurrentes.push(cliente);
+  }
+  return recurrentes;
+}
+
 module.exports = {
   // Utilidades
   valorVenta,
@@ -397,4 +452,8 @@ module.exports = {
   totalCiudadCadena,
   totalCiudadUnaPasada,
   totalCiudad,
+  // MiniReto 9
+  clientesRecurrentesSet,
+  comprasPorCliente,
+  clientesRecurrentesMap,
 };

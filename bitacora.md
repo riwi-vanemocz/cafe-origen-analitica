@@ -393,3 +393,57 @@ Al comprobar la proyección con 1.000.000 de ventas, `totalCiudadCadena` creció
 - **Respuesta / cambio realizado**:
 
 ---
+
+# Día 3 — Estrategias de resolución: mapas, conjuntos y técnicas de recorrido
+
+## 11. Clientes recurrentes en tiempo lineal (MiniReto 9)
+
+### 11.1 Método de resolución
+
+**1. Entender**
+- **Entrada**: arreglo de ventas `{ id, fecha, cliente, producto, ciudad, cantidad, precio }`.
+- **Salida**: arreglo con los códigos de cliente que aparecen en más de un registro, cada uno una sola vez.
+- **Restricciones**: responder en menos de 1 segundo con 100.000 ventas; no modificar `ventas`; devolver los mismos clientes que la versión original (el orden puede variar). Se cuentan registros, igual que la original (no se filtra por cantidad, para que las tres versiones sean comparables).
+
+**2. Ejemplos con casos borde**
+
+| Entrada | Salida esperada |
+| :--- | :--- |
+| `[]` | `[]` |
+| `[C01]` | `[]` (una sola compra) |
+| `[C01, C01, C01]` | `["C01"]` (una vez, no tres) |
+| `[C01, C02, C03]` | `[]` (ninguno se repite) |
+| Datos del Día 1 | `["C01", "C02", "C03"]` |
+
+**3. Fuerza bruta y su complejidad**: la versión del compañero compara cada venta con todas las siguientes: n(n−1)/2 comparaciones → **O(n²)** en tiempo, más el `includes` oculto. Espacio O(r). Medido: 50 s con 100.000 ventas.
+
+**4. Idea de optimización**: el trabajo repetido es volver a buscar un cliente que ya se leyó. Si se guarda cada cliente leído en una estructura con búsqueda en tiempo constante (`Set`), basta un recorrido. Al leer una venta: si el cliente ya está en `vistos`, es recurrente; si no, se agrega a `vistos`. Los recurrentes van en otro `Set` para no duplicarlos sin necesidad de `includes`. Variante: contar compras por cliente en un `Map` y quedarse con los de conteo > 1.
+
+**5. Implementar** (`src/analitica.js`)
+- `clientesRecurrentesSet(ventas)`: `Set` de vistos + `Set` de recurrentes (`has`, `add`; el resultado se convierte a arreglo con `[...set]`).
+- `comprasPorCliente(ventas)`: `Map` cliente → compras (`get`, `set`).
+- `clientesRecurrentesMap(ventas)`: recorre el `Map` y devuelve los clientes con más de una compra.
+
+**6. Probar** (`node src/compararRecurrentes.js`)
+- Datos del Día 1: las tres versiones devuelven `["C01", "C02", "C03"]`. ✔
+- 5.000 ventas generadas: las tres devuelven los mismos 1.322 clientes, comparando los resultados **ordenados** con `sort()`. ✔
+- Orden: la original y la de `Map` listan en orden de la primera compra; la de `Set` en orden de la segunda compra. Por eso se comparan ordenados.
+
+### 11.2 Tabla comparativa de tiempos
+
+| n | Original O(n²) | Set O(n) | Map O(n) |
+| ---: | ---: | ---: | ---: |
+| 1.000 | 3,2 ms | 0,12 ms | 0,07 ms |
+| 10.000 | 339 ms | 1,27 ms | 1,03 ms |
+| 100.000 | **50.378 ms (50 s)** | **25,7 ms** | **15,2 ms** |
+
+- **Original**: de 1.000 a 10.000 (×10) el tiempo creció ×107; de 10.000 a 100.000, ×148. Es crecimiento cuadrático: lo esperado es ×100, y con n grande se suma el efecto de la memoria caché.
+- **Set y Map**: de 10.000 a 100.000 crecieron ×15–20. Es crecimiento lineal; con tiempos de 1 ms influyen el calentamiento del motor de JavaScript y el crecimiento interno de la tabla hash.
+- Ambas cumplen el requisito con holgura: **menos de 30 ms con 100.000 ventas** (límite: 1 s), unas **2.000 a 3.300 veces más rápidas** que la original.
+
+### 11.3 Intercambio tiempo ↔ memoria
+- La original usa poca memoria extra (solo el arreglo de recurrentes, O(r)), pero paga con tiempo O(n²).
+- Las nuevas guardan **cada cliente distinto** en un `Set` o `Map`: memoria adicional **O(u)**, donde u es el número de clientes distintos. En el peor caso (todos distintos) es **O(n)**. Con 100.000 ventas y ~33.000 clientes son unos pocos megabytes.
+- Se gasta memoria proporcional a los datos para no repetir trabajo: el `Set` "recuerda" lo que ya se vio y por eso cada venta se lee una sola vez. Es un buen intercambio: la memoria crece linealmente, mientras que el tiempo ahorrado crece cuadráticamente.
+
+---

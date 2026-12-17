@@ -36,16 +36,127 @@
 
 ## 3. Patrones con ciclos manuales (Minirreto 2)
 
-- **`totalVendido(ventas)`**:
-  - *Patrón usado (contador, acumulador, filtro, extremo)*:
-- **`totalUnidades(ventas)`**:
-  - *Patrón usado*:
-- **`ventaMayorValor(ventas)`**:
-  - *Patrón usado*:
-- **`ventasDeCiudad(ventas, ciudad)`**:
-  - *Patrón usado*:
-- **`promedioPorVenta(ventas)`**:
-  - *Patrón usado*:
+### 3.1 Plan en pseudocódigo (antes de programar)
+
+**`valorVenta(venta)`** — sin recorrido.
+```
+DEVOLVER venta.cantidad * venta.precio
+```
+
+**`totalVendido(ventas)`** — patrón **acumulador**.
+```
+total <- 0
+PARA CADA venta EN ventas
+    SI venta.cantidad > 0 ENTONCES total <- total + valorVenta(venta)
+DEVOLVER total
+```
+
+**`unidadesVendidas(ventas)`** — patrón **acumulador**.
+```
+unidades <- 0
+PARA CADA venta EN ventas
+    SI venta.cantidad > 0 ENTONCES unidades <- unidades + venta.cantidad
+DEVOLVER unidades
+```
+
+**`ventaMayor(ventas)`** — patrón **extremo (máximo)**, candidato inicial `null`.
+```
+mayor <- null
+PARA CADA venta EN ventas
+    SI venta.cantidad > 0 Y (mayor es null O valorVenta(venta) > valorVenta(mayor))
+        mayor <- venta          // se guarda el registro completo, no solo el valor
+DEVOLVER mayor
+```
+
+**`ticketPromedio(ventas)`** — patrón **acumulador + contador**.
+```
+total <- 0 ; validas <- 0
+PARA CADA venta EN ventas
+    SI venta.cantidad > 0 ENTONCES total <- total + valorVenta(venta) ; validas <- validas + 1
+SI validas = 0 ENTONCES DEVOLVER 0      // evita 0 / 0 = NaN
+DEVOLVER total / validas
+```
+
+**`ventasPorCiudad(ventas, ciudad)`** — patrón **filtro + acumulador** con normalización.
+```
+buscada <- normalizar(ciudad)            // trim + toLowerCase
+total <- 0
+PARA CADA venta EN ventas
+    SI venta.cantidad > 0 Y normalizar(venta.ciudad) = buscada ENTONCES total <- total + valorVenta(venta)
+DEVOLVER total
+```
+
+**`ventasDeCiudad(ventas, ciudad)`** (nombre de la plantilla) — patrón **filtro**: igual que la anterior pero hace `push` de la venta a un arreglo nuevo y devuelve el arreglo.
+
+### 3.2 Patrón usado en cada función
+
+| Función | Recorre | Condición | Acumula | Valor inicial | Patrón |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `totalVendido` | `ventas` | `cantidad > 0` | dinero | `0` | acumulador |
+| `unidadesVendidas` (alias `totalUnidades`) | `ventas` | `cantidad > 0` | unidades | `0` | acumulador |
+| `ventaMayor` (alias `ventaMayorValor`) | `ventas` | `cantidad > 0` y valor mayor al candidato | el registro candidato | `null` | extremo (máximo) |
+| `ticketPromedio` (alias `promedioPorVenta`) | `ventas` | `cantidad > 0` | dinero y cantidad de ventas | `0` y `0` | acumulador + contador |
+| `ventasPorCiudad` | `ventas` | válida y ciudad normalizada igual | dinero | `0` | filtro + acumulador |
+| `ventasDeCiudad` | `ventas` | válida y ciudad normalizada igual | ventas (arreglo nuevo) | `[]` | filtro |
+
+### 3.3 Decisiones con el arreglo vacío
+
+Pruebas en `src/pruebas.js` (`node src/pruebas.js`) con el arreglo completo, un arreglo de un solo elemento (`[ventas[0]]`) y un arreglo vacío:
+
+| Entrada | totalVendido | unidadesVendidas | ventaMayor | ticketPromedio | ventasPorCiudad("Medellín") |
+| :--- | ---: | ---: | :--- | ---: | ---: |
+| completo (12) | 985.000 | 21 | id 10 | 89.545,45 | 356.000 |
+| un elemento | 84.000 | 2 | id 1 | 84.000 | 84.000 |
+| vacío | 0 | 0 | `null` | 0 | 0 |
+
+- Totales y unidades con `[]` devuelven **0**: no se vendió nada.
+- `ventaMayor([])` devuelve **`null`**: no existe ningún registro que devolver, y `null` es fácil de comprobar en el reporte.
+- `ticketPromedio([])` devuelve **0** en vez de `0 / 0 = NaN`: se revisa el contador antes de dividir.
+- `ventasDeCiudad([], ...)` devuelve **`[]`**.
+
+### 3.4 Trazas manuales
+
+**Traza 1 — `totalVendido(ventas)`**
+
+| id | cantidad × precio | ¿válida? | total |
+| ---: | :--- | :---: | ---: |
+| — | (inicio) | — | 0 |
+| 1 | 2 × 42.000 = 84.000 | sí | 84.000 |
+| 2 | 1 × 26.000 = 26.000 | sí | 110.000 |
+| 3 | 1 × 95.000 = 95.000 | sí | 205.000 |
+| 4 | 1 × 42.000 = 42.000 | sí | 247.000 |
+| 5 | 3 × 45.000 = 135.000 | sí | 382.000 |
+| 6 | 2 × 26.000 = 52.000 | sí | 434.000 |
+| 7 | 1 × 120.000 = 120.000 | sí | 554.000 |
+| 8 | 0 × 42.000 = 0 | **no** | 554.000 |
+| 9 | 2 × 45.000 = 90.000 | sí | 644.000 |
+| 10 | 4 × 42.000 = 168.000 | sí | 812.000 |
+| 11 | 1 × 95.000 = 95.000 | sí | 907.000 |
+| 12 | 3 × 26.000 = 78.000 | sí | **985.000** |
+
+Resultado del programa: `985000`. **Coincide.**
+
+**Traza 2 — `ventaMayor(ventas)`**
+
+| id | valor | ¿supera al candidato? | candidato |
+| ---: | ---: | :---: | :--- |
+| — | — | — | `null` |
+| 1 | 84.000 | sí (era null) | id 1 (84.000) |
+| 2 | 26.000 | no | id 1 |
+| 3 | 95.000 | sí | id 3 (95.000) |
+| 4 | 42.000 | no | id 3 |
+| 5 | 135.000 | sí | id 5 (135.000) |
+| 6 | 52.000 | no | id 5 |
+| 7 | 120.000 | no | id 5 |
+| 8 | inválida | se salta | id 5 |
+| 9 | 90.000 | no | id 5 |
+| 10 | 168.000 | sí | **id 10 (168.000)** |
+| 11 | 95.000 | no | id 10 |
+| 12 | 78.000 | no | id 10 |
+
+Resultado del programa: el registro completo `{ id: 10, cliente: "C07", producto: "Origen Huila 500 g", ciudad: "Pereira", cantidad: 4, precio: 42000 }`. **Coincide.**
+
+**Traza 3 — `ticketPromedio(ventas)`**: total 985.000 entre 11 ventas válidas (la id 8 no cuenta) = **89.545,45**. El programa devuelve `89545.45454545454`. **Coincide.** Si se dividiera entre 12 daría 82.083, un ticket falsamente bajo.
 
 ---
 

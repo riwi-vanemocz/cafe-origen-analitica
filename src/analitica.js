@@ -1,11 +1,16 @@
 /**
- * Motor de analítica de Café Origen v0.1 (Plantilla Base)
+ * Motor de analítica - Café Origen
  *
- * Instrucciones:
- * - Implementa el cuerpo de cada función siguiendo su descripción.
- * - Apóyate en los archivos de la carpeta `patrones/` para ver ejemplos de cada técnica.
- * - Recuerda NO modificar (mutar) el arreglo `ventas` original.
+ * Reglas del motor:
+ * - Todas las funciones reciben los datos como parámetro (no usan variables globales).
+ * - Ninguna función modifica (muta) el arreglo `ventas` ni sus objetos.
+ * - Una venta es VÁLIDA solo si `cantidad > 0` (ver bitácora, hallazgo 1).
+ * - Las ciudades se comparan normalizadas con `.trim().toLowerCase()` (hallazgo 2).
  */
+
+// ============================================================================
+// UTILIDADES
+// ============================================================================
 
 /**
  * Calcula el valor total de una venta individual (cantidad * precio).
@@ -13,139 +18,174 @@
  * @returns {number} Valor monetario de la venta.
  */
 function valorVenta(venta) {
-  // Tu código aquí
+  let valordeVenta = venta.cantidad * venta.precio;
+  return valordeVenta;
+}
+
+/**
+ * Normaliza el nombre de una ciudad: sin espacios sobrantes y en minúsculas.
+ * @param {string} ciudad
+ * @returns {string}
+ */
+function normalizarCiudad(ciudad) {
+  return ciudad.trim().toLowerCase();
 }
 
 // ============================================================================
 // MINIRRETO 2: Indicadores básicos con ciclos manuales (for ... of)
-// Requisito: Resolver usando un ciclo `for ... of` (sin .reduce, .filter, .map)
-// Guía recomendada: patrones/01-contadores-y-acumuladores.js y 02-extremos-maximo-minimo.js
+// Requisito: NO usar .filter(), .map() ni .reduce().
 // ============================================================================
 
 /**
- * Suma el valor total (cantidad * precio) de todas las ventas válidas (cantidad > 0).
- * Patrón sugerido: Acumulador con filtro manual.
- * @param {Array} ventas - Arreglo de objetos de ventas.
+ * Suma el valor de todas las ventas válidas (cantidad > 0).
+ * Patrón: acumulador. Arreglo vacío -> 0.
+ * @param {Array} ventas
  * @returns {number} Dinero total vendido.
  */
 function totalVendido(ventas) {
-  // Tu código aquí
+  let total = 0;
+  for (const venta of ventas) {
+    if (venta.cantidad > 0) {
+      total += valorVenta(venta);
+    }
+  }
+  return total;
 }
 
 /**
- * Suma todas las unidades vendidas en las órdenes válidas (cantidad > 0).
- * Patrón sugerido: Acumulador.
- * @param {Array} ventas - Arreglo de objetos de ventas.
+ * Suma las unidades de las ventas válidas (cantidad > 0).
+ * Patrón: acumulador. Arreglo vacío -> 0.
+ * @param {Array} ventas
  * @returns {number} Total de unidades vendidas.
  */
-function totalUnidades(ventas) {
-  // Tu código aquí
+function unidadesVendidas(ventas) {
+  let totalUni = 0;
+  for (const venta of ventas) {
+    if (venta.cantidad > 0) {
+      totalUni += venta.cantidad;
+    }
+  }
+  return totalUni;
 }
 
 /**
- * Devuelve el objeto completo de la venta con mayor valor total (cantidad * precio).
- * Patrón sugerido: Búsqueda de extremo (máximo).
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @returns {Object|null} El objeto de la venta más alta.
+ * Devuelve el registro COMPLETO de la venta con mayor valor (cantidad * precio).
+ * Patrón: extremo (máximo) con candidato inicial en null.
+ * Arreglo vacío (o sin ventas válidas) -> null, porque no existe ningún registro que devolver.
+ * En empate se conserva la primera venta encontrada.
+ * @param {Array} ventas
+ * @returns {Object|null}
  */
-function ventaMayorValor(ventas) {
-  // Tu código aquí
+function ventaMayor(ventas) {
+  let mayor = null;
+  for (const venta of ventas) {
+    if (venta.cantidad > 0) {
+      if (mayor === null || valorVenta(venta) > valorVenta(mayor)) {
+        mayor = venta;
+      }
+    }
+  }
+  return mayor;
 }
 
 /**
- * Devuelve un nuevo arreglo con las ventas válidas de una ciudad específica,
- * sin importar diferencias de mayúsculas/minúsculas (ej. "Medellín" vs "medellín").
- * Patrón sugerido: Filtro manual con normalización de texto (.trim().toLowerCase()).
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @param {string} ciudad - Nombre de la ciudad a buscar.
- * @returns {Array} Nuevo arreglo con las ventas de esa ciudad.
+ * Ticket promedio: total vendido dividido entre la cantidad de ventas válidas.
+ * Patrón: acumulador + contador. Si no hay ventas válidas devuelve 0 (nunca NaN).
+ * @param {Array} ventas
+ * @returns {number}
+ */
+function ticketPromedio(ventas) {
+  let total = 0;
+  let cantidadValidas = 0;
+  for (const venta of ventas) {
+    if (venta.cantidad > 0) {
+      total += valorVenta(venta);
+      cantidadValidas++;
+    }
+  }
+  if (cantidadValidas === 0) {
+    return 0;
+  }
+  return total / cantidadValidas;
+}
+
+/**
+ * Total vendido (dinero) en una ciudad. Ignora mayúsculas y espacios sobrantes.
+ * Patrón: filtro + acumulador. Arreglo vacío o ciudad sin ventas -> 0.
+ * @param {Array} ventas
+ * @param {string} ciudad
+ * @returns {number}
+ */
+function ventasPorCiudad(ventas, ciudad) {
+  const buscada = normalizarCiudad(ciudad);
+  let total = 0;
+  for (const venta of ventas) {
+    if (venta.cantidad > 0 && normalizarCiudad(venta.ciudad) === buscada) {
+      total += valorVenta(venta);
+    }
+  }
+  return total;
+}
+
+/**
+ * Devuelve un NUEVO arreglo con las ventas válidas de una ciudad.
+ * Ignora mayúsculas y espacios sobrantes. Arreglo vacío -> [].
+ * Patrón: filtro manual (push a un arreglo nuevo).
+ * @param {Array} ventas
+ * @param {string} ciudad
+ * @returns {Array}
  */
 function ventasDeCiudad(ventas, ciudad) {
-  // Tu código aquí
-}
-
-/**
- * Calcula el promedio de dinero por venta, dividiendo el total vendido
- * únicamente entre la cantidad de ventas válidas (cantidad > 0).
- * Patrón sugerido: Acumulador + Contador combinados.
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @returns {number} Promedio por venta válida.
- */
-function promedioPorVenta(ventas) {
-  // Tu código aquí
+  const buscada = normalizarCiudad(ciudad);
+  const resultado = [];
+  for (const venta of ventas) {
+    if (venta.cantidad > 0 && normalizarCiudad(venta.ciudad) === buscada) {
+      resultado.push(venta);
+    }
+  }
+  return resultado;
 }
 
 // ============================================================================
 // MINIRRETO 3: Métodos de arreglo (.filter, .map, .reduce, .sort) y Top K
-// Requisito: Resolver usando métodos de arreglos sin mutar el arreglo original.
-// Guía recomendada: patrones/03-filter-map-reduce.js, 04-objetos-como-diccionarios.js
-//                   y 05-ordenar-inmutable-y-top-k.js
 // ============================================================================
 
-/**
- * Devuelve un nuevo arreglo únicamente con las ventas cuya cantidad sea mayor a 0.
- * Método sugerido: .filter()
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @returns {Array} Ventas con cantidad > 0.
- */
 function ventasValidas(ventas) {
-  // Tu código aquí
+  // Pendiente (MiniReto 3)
 }
 
-/**
- * Transforma cada venta válida en un objeto resumido con la estructura:
- * { id, producto, ciudad, total } donde `ciudad` esté normalizada en minúsculas.
- * Método sugerido: .filter() seguido de .map()
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @returns {Array} Arreglo de objetos resumidos.
- */
 function resumenVentas(ventas) {
-  // Tu código aquí
+  // Pendiente (MiniReto 3)
 }
 
-/**
- * Agrupa y suma el valor total vendido por cada ciudad normalizada en minúsculas.
- * Ejemplo de salida: { medellín: 356000, bogotá: 276000, ... }
- * Patrón sugerido: Objeto como diccionario con .reduce()
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @returns {Object} Diccionario { [ciudadNormalizada]: totalVendido }.
- */
 function totalPorCiudad(ventas) {
-  // Tu código aquí
+  // Pendiente (MiniReto 3)
 }
 
-/**
- * Agrupa y suma el total de unidades vendidas por cada producto.
- * Ejemplo de salida: { "Origen Huila 500 g": 7, "Origen Nariño 250 g": 6, ... }
- * Patrón sugerido: Objeto como diccionario con .reduce()
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @returns {Object} Diccionario { [producto]: totalUnidades }.
- */
 function unidadesPorProducto(ventas) {
-  // Tu código aquí
+  // Pendiente (MiniReto 3)
 }
 
-/**
- * Devuelve un arreglo con los nombres de los `k` productos que más dinero generaron,
- * ordenados de mayor a menor valor vendido.
- * Ejemplo con k = 3: [ "Origen Huila 500 g", "Origen Sierra 500 g", "Prensa francesa" ]
- * Patrón sugerido: Diccionario con .reduce() -> Object.entries() -> .sort() -> .slice(0, k) -> .map()
- * @param {Array} ventas - Arreglo de objetos de ventas.
- * @param {number} k - Cantidad de productos a incluir en el ranking.
- * @returns {Array<string>} Nombres de los k productos con mayor valor vendido.
- */
 function topProductosPorValor(ventas, k) {
-
-  // Tu código aquí
+  // Pendiente (MiniReto 3)
 }
 
 module.exports = {
+  // Utilidades
   valorVenta,
+  normalizarCiudad,
+  // MiniReto 2 (nombres del enunciado)
   totalVendido,
-  totalUnidades,
-  ventaMayorValor,
+  unidadesVendidas,
+  ventaMayor,
+  ticketPromedio,
+  ventasPorCiudad,
   ventasDeCiudad,
-  promedioPorVenta,
+  // Alias con los nombres de la plantilla (README original / reporte.js)
+  totalUnidades: unidadesVendidas,
+  ventaMayorValor: ventaMayor,
+  promedioPorVenta: ticketPromedio,
+  // MiniReto 3
   ventasValidas,
   resumenVentas,
   totalPorCiudad,

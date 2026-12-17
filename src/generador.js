@@ -25,7 +25,7 @@ function elegir(lista) {
 
 /**
  * Genera un arreglo de n ventas con valores al azar.
- * - cliente: entre 1 y n/3 clientes distintos (C0001, C0002, ...), así hay clientes recurrentes.
+ * - cliente: entre 1 y n/3 clientes distintos (C01, C02, ... con relleno de ceros), así hay clientes recurrentes.
  * - producto y precio: de la lista fija.
  * - ciudad: de la lista fija.
  * - cantidad: entre 1 y 5 (todas las ventas son válidas).
@@ -35,6 +35,7 @@ function elegir(lista) {
  */
 function generarVentas(n) {
   const totalClientes = Math.max(1, Math.floor(n / 3));
+  const digitos = Math.max(2, String(totalClientes).length);
   const ventas = [];
   for (let i = 1; i <= n; i++) {
     const { producto, precio } = elegir(PRODUCTOS);
@@ -42,7 +43,7 @@ function generarVentas(n) {
     ventas.push({
       id: i,
       fecha: `2026-09-${dia}`,
-      cliente: "C" + String(enteroAlAzar(1, totalClientes)).padStart(4, "0"),
+      cliente: "C" + String(enteroAlAzar(1, totalClientes)).padStart(digitos, "0"),
       producto,
       ciudad: elegir(CIUDADES),
       cantidad: enteroAlAzar(1, 5),

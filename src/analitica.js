@@ -203,7 +203,9 @@ function resumenVentas(ventas) {
  * @returns {Object}
  */
 function totalPorCiudad(ventas) {
-  return ventasValidas(ventas).reduce((diccionario, venta) => {
+  // v1.0: la validez se revisa dentro del reduce (sin arreglo intermedio) -> espacio O(c)
+  return ventas.reduce((diccionario, venta) => {
+    if (venta.cantidad <= 0) return diccionario;
     const ciudad = normalizarCiudad(venta.ciudad);
     diccionario[ciudad] = (diccionario[ciudad] || 0) + valorVenta(venta);
     return diccionario;
@@ -216,7 +218,9 @@ function totalPorCiudad(ventas) {
  * @returns {Object}
  */
 function unidadesPorProducto(ventas) {
-  return ventasValidas(ventas).reduce((diccionario, venta) => {
+  // v1.0: sin arreglo intermedio -> espacio O(p)
+  return ventas.reduce((diccionario, venta) => {
+    if (venta.cantidad <= 0) return diccionario;
     diccionario[venta.producto] = (diccionario[venta.producto] || 0) + venta.cantidad;
     return diccionario;
   }, {});
@@ -228,7 +232,9 @@ function unidadesPorProducto(ventas) {
  * @returns {Object}
  */
 function valorPorProducto(ventas) {
-  return ventasValidas(ventas).reduce((diccionario, venta) => {
+  // v1.0: sin arreglo intermedio -> espacio O(p)
+  return ventas.reduce((diccionario, venta) => {
+    if (venta.cantidad <= 0) return diccionario;
     diccionario[venta.producto] = (diccionario[venta.producto] || 0) + valorVenta(venta);
     return diccionario;
   }, {});
@@ -591,6 +597,37 @@ function parMasCercano(catalogo, presupuesto) {
   return mejor;
 }
 
+// ============================================================================
+// MINIRRETO 12: utilidades para el reporte v1.0
+// ============================================================================
+
+/**
+ * Totales diarios consecutivos a partir de las ventas (para la ventana deslizante).
+ * Agrupa con un Map fecha -> dinero y rellena con 0 los días sin ventas entre la
+ * primera y la última fecha, para que las posiciones sean días consecutivos.
+ * Tiempo O(n + d), espacio O(d), con d = días del periodo.
+ * @param {Array} ventas
+ * @returns {{fechas: string[], totales: number[]}}
+ */
+function totalesDiarios(ventas) {
+  const porFecha = new Map();
+  for (const venta of ventas) {
+    if (venta.cantidad > 0) porFecha.set(venta.fecha, (porFecha.get(venta.fecha) || 0) + valorVenta(venta));
+  }
+  if (porFecha.size === 0) return { fechas: [], totales: [] };
+  const ordenadas = [...porFecha.keys()].sort();
+  const fechas = [];
+  const totales = [];
+  const UN_DIA = 24 * 60 * 60 * 1000;
+  const fin = Date.parse(ordenadas[ordenadas.length - 1]);
+  for (let t = Date.parse(ordenadas[0]); t <= fin; t += UN_DIA) {
+    const fecha = new Date(t).toISOString().slice(0, 10);
+    fechas.push(fecha);
+    totales.push(porFecha.get(fecha) || 0);
+  }
+  return { fechas, totales };
+}
+
 module.exports = {
   // Utilidades
   valorVenta,
@@ -639,4 +676,6 @@ module.exports = {
   mejorSemanaBruta,
   mejorSemana,
   parMasCercano,
+  // MiniReto 12
+  totalesDiarios,
 };

@@ -1,6 +1,6 @@
-# Informe de rendimiento — Motor de analítica Café Origen v0.2
+# Informe de rendimiento — Motor de analítica Café Origen v1.0
 
-Documento técnico del rendimiento del motor que se conectará al marketplace. Toda cifra proviene de mediciones reproducibles con los scripts del repositorio.
+Documento técnico del rendimiento del motor que se conectará al marketplace. Las secciones 1 a 4 son el informe de la **v0.2** (Día 2); las secciones 5 y 6 agregan las funciones y la comparación de la **v1.0** (Día 3). Las filas de la tabla 1 marcadas con *v1.0* se actualizaron tras la optimización. Toda cifra proviene de mediciones reproducibles con los scripts del repositorio.
 
 **Entorno de medición**: Node.js v26.13.1, macOS, un solo proceso. Datos de prueba creados con `generarVentas(n)` (`src/generador.js`).
 
@@ -14,6 +14,9 @@ Documento técnico del rendimiento del motor que se conectará al marketplace. T
 | `node src/medirRecurrentes.js` | Comparaciones y tiempos de `clientesRecurrentes` con n = 1.000 … 100.000 |
 | `node src/compararCiudad.js` | Cadena de métodos vs. una pasada (10.000 ventas) |
 | `node src/medirMotor.js` | Tiempo de cada función con 10.000 ventas y proyección a 1.000.000 |
+| `node src/compararRecurrentes.js` | Clientes recurrentes: original vs. `Set` vs. `Map` |
+| `node src/probarCombos.js`, `node src/probarSemana.js` | Pruebas y tiempos de los análisis del Día 3 |
+| `node src/compararVersiones.js` | Reporte v0.1/v0.2 vs. reporte v1.0 con 10.000 y 100.000 ventas |
 
 ---
 
@@ -37,11 +40,11 @@ Tiempos: promedio de varias repeticiones con 10.000 ventas (`node src/medirMotor
 | `unidadesVendidasM` | `filter → reduce` | O(n) | O(n) | 2 recorridos; 1 arreglo intermedio | 0,174 ms |
 | `ventasPorCiudadM` | `filter → filter → reduce` | O(n) | O(n) | Hasta 3 recorridos; 2 arreglos intermedios | 0,383 ms |
 | `resumenVentas` | `{ id, producto, ciudad, total }` por venta válida | O(n) | O(n) | `filter` + `map`; crea un objeto por venta | 0,398 ms |
-| `totalPorCiudad` | Diccionario ciudad → dinero | O(n) | O(n)* | `ventasValidas` (O(n)) + `reduce` con acceso a clave O(1) promedio. *El diccionario solo es O(c), pero el `filter` previo copia hasta n ventas | **30.000 ops** (instrumentada); 0,72 ms |
-| `unidadesPorProducto` | Diccionario producto → unidades | O(n) | O(n)* | Igual que `totalPorCiudad`; diccionario O(p) | 0,384 ms |
-| `valorPorProducto` | Diccionario producto → dinero | O(n) | O(n)* | Igual que `totalPorCiudad` | ≈ 0,38 ms |
-| `rankingPorUnidades` | Productos ordenados por unidades | O(n + p log p) | O(n + p) | Diccionario O(n) + ordenar p entradas | ≈ 0,39 ms |
-| `topProductosPorValor` | Nombres de los k productos de más dinero | O(n + p log p) | O(n + p) | Diccionario O(n) + `Object.entries` O(p) + copia y `sort` O(p log p) + `slice` O(k). Con p pequeño domina O(n); si cada venta fuera de un producto distinto (p = n) sería O(n log n) | 0,389 ms |
+| `totalPorCiudad` | Diccionario ciudad → dinero | O(n) | O(n)* → **O(c) en v1.0** | `reduce` con acceso a clave O(1) promedio. *En v0.2 un `filter` previo copiaba hasta n ventas; en v1.0 la validez se revisa dentro del `reduce` y solo queda el diccionario de c claves | **30.000 ops** (instrumentada); 0,72 ms |
+| `unidadesPorProducto` | Diccionario producto → unidades | O(n) | O(n)* → **O(p) en v1.0** | Igual que `totalPorCiudad`; diccionario O(p) | 0,384 ms |
+| `valorPorProducto` | Diccionario producto → dinero | O(n) | O(n)* → **O(p) en v1.0** | Igual que `totalPorCiudad` | ≈ 0,38 ms |
+| `rankingPorUnidades` | Productos ordenados por unidades | O(n + p log p) | O(n + p) → **O(p) en v1.0** | Diccionario O(n) + ordenar p entradas | ≈ 0,39 ms |
+| `topProductosPorValor` | Nombres de los k productos de más dinero | O(n + p log p) | O(n + p) → **O(p) en v1.0** | Diccionario O(n) + `Object.entries` O(p) + copia y `sort` O(p log p) + `slice` O(k). Con p pequeño domina O(n); si cada venta fuera de un producto distinto (p = n) sería O(n log n) | 0,389 ms |
 | `ventasDelDia` | Ventas de una fecha | O(n) | O(n) | `filter` sobre todas las ventas | 0,145 ms |
 | `resumenDelDia` | Indicadores de un día | O(n) | O(n) | `ventasDelDia` O(n) + indicadores O(d) sobre las d ventas del día | 0,151 ms |
 | `totalCiudadCadena` | Total de una ciudad con `map → filter → map → reduce` | O(n) | O(n) | 4 recorridos (O(4n) = O(n)); 3 arreglos intermedios + n objetos copiados | 23.378 visitas; 0,585 ms |
@@ -106,3 +109,55 @@ Método: se toma el tiempo medido y se multiplica según la clase.
 - Alternativa: un `Map` cliente → número de compras; al final, los clientes con conteo > 1. Además deja la frecuencia disponible para otros reportes (por ejemplo, el primer cliente que compró una sola vez).
 
 **Resultado esperado**: un solo recorrido, O(n) en tiempo, a cambio de O(n) en memoria para el `Set`/`Map` (intercambio tiempo ↔ memoria). Con el factor medido (~0,02 ms por 10.000 ventas en funciones de un recorrido), 1.000.000 de ventas debería tomar del orden de decenas de milisegundos en vez de una hora.
+
+---
+
+## 5. Funciones nuevas de la v1.0 (Día 3)
+
+n = ventas; m = productos del catálogo; u = clientes distintos; d = días del periodo; k = tamaño de la ventana. Tiempos con 10.000 ventas (o 10.000 días / productos donde se indica).
+
+| Función | Qué hace | Tiempo | Espacio | Justificación (código) | Medido |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `clientesRecurrentesSet` | Clientes con más de una compra (dos `Set`) | **O(n)** | O(u) | Un recorrido; `Set.has/add` O(1) promedio; sin `includes` | 1,49 ms (10.000); 25,7 ms (100.000) |
+| `comprasPorCliente` | `Map` cliente → número de compras | O(n) | O(u) | Un recorrido con `Map.get/set` | 0,33 ms |
+| `clientesRecurrentesMap` | Recurrentes a partir del `Map` (conteo > 1) | **O(n)** | O(u) | `comprasPorCliente` O(n) + recorrer u entradas, con u ≤ n | 1,17 ms (10.000); 15,2 ms (100.000) |
+| `comboRegaloBruta` | Par de productos que suma el valor (todos los pares) | O(m²) | O(1) | Doble ciclo i < j | m = 10.000 sin solución: 45,8 ms |
+| `comboRegalo` | Par que suma el valor (búsqueda del complemento) | **O(m)** | O(m) | Un recorrido; `Map` de precios vistos | m = 8: 0,00006 ms; m = 10.000 sin solución: 0,62 ms (74× menos que la bruta) |
+| `productoEstrellaPorCiudad` | Producto más frecuente por ciudad | **O(n)** | O(c·p) | Un recorrido con conteo de frecuencias en `Map` anidados; elegir el máximo recorre c·p entradas, independientes de n | 1,03 ms |
+| `primerClienteUnico` | Primer cliente con una sola compra | **O(n)** | O(u) | Dos recorridos (O(2n) = O(n)) + `Map` de conteos | 0,31 ms |
+| `mejorSemanaBruta` | Mejor bloque de k días sumando cada bloque | O(n·k) | O(1) | Ventanas × días por ventana | 100.000 días: 2,4 ms (k = 7), 122 ms (k = 1.000) |
+| `mejorSemana` | Mejor bloque de k días con ventana deslizante | **O(n)** | O(1) | Cada día entra y sale una vez | 100.000 días: 0,5 ms (k = 7), 0,2 ms (k = 1.000) |
+| `parMasCercano` | Par con la mayor suma ≤ presupuesto (dos punteros) | **O(m log m)** | O(m) | `sort` O(m log m) + punteros O(m); copia para no mutar el catálogo | m = 8: 0,0003 ms; m = 10.000: 1,6 ms |
+| `totalesDiarios` | Totales por día consecutivo (para la mejor semana) | O(n + d log d) | O(d) | `Map` fecha → total O(n) + ordenar las d fechas | 0,25 ms |
+
+**Ninguna función del reporte final es O(n²).** La única función cuadrática, `clientesRecurrentes` (original), queda en el código solo como línea base de comparación.
+
+---
+
+## 6. Comparación v0.1 / v0.2 vs. v1.0
+
+`node src/compararVersiones.js` ejecuta, sin imprimir y con los mismos datos, el trabajo de cada reporte:
+- **v0.1/v0.2**: secciones del reporte v0.1 más el reporte de clientes recurrentes tal como entró al motor en la v0.2 (versión original O(n²)).
+- **v1.0**: las 10 secciones del reporte final (las 5 anteriores + clientes recurrentes con `Set`, producto estrella, combo de regalo, par por presupuesto, cliente para cupón y mejor semana).
+
+| Ventas | Reporte v0.1/v0.2 | Reporte v1.0 | Mejora | ¿Mismos clientes recurrentes? |
+| ---: | ---: | ---: | :---: | :---: |
+| 10.000 | 515,9 ms | 9,8 ms | **53×** | sí |
+| 100.000 | **52.207 ms (52 s)** | **67,9 ms** | **769×** | sí |
+
+La v1.0 hace **más** análisis (10 secciones en lugar de 6) y aun así es cientos de veces más rápida. Toda la diferencia viene de reemplazar el doble ciclo O(n²) por un `Set` O(n): la mejora crece con los datos (53× con 10.000, 769× con 100.000). Con 1.000.000 de ventas sería del orden de 10.000× (≈ 1 hora contra menos de un segundo).
+
+**Comando completo de la gerente** (proceso de Node completo, incluyendo arranque, generación de datos e impresión):
+
+| Comando | Tiempo total |
+| :--- | ---: |
+| `node src/reporte.js` (12 ventas reales) | ≈ 40 ms de cálculo |
+| `node src/reporte.js 10000` | ≈ 0,17 s |
+| `node src/reporte.js 100000` | ≈ 0,26 s (cálculo del reporte ≈ 130 ms) |
+
+Requisito del marketplace: menos de 1 s por reporte con 100.000 ventas (cumplido), y menos de 5 s para el reporte completo (cumplido con un margen de ~20×).
+
+### Riesgos actualizados (v1.0)
+1. 🟡 `parMasCercano` y los rankings (`topProductosPorValor`, `rankingPorUnidades`): incluyen un ordenamiento O(m log m) / O(p log p). Hoy m = 8 y p = 5; solo pesarían con catálogos de cientos de miles de productos.
+2. 🟡 `clientesRecurrentesSet/Map`, `primerClienteUnico`, `productoEstrellaPorCiudad`: O(n) en tiempo, pero guardan un registro por cliente distinto (memoria O(u)); con 1.000.000 de ventas y ~330.000 clientes son algunas decenas de MB. Es aceptable, pero es el principal consumo de memoria del motor.
+3. 🟢 Resto del motor: O(n) en tiempo, con memoria O(1) o del tamaño del resultado.

@@ -1,4 +1,8 @@
-# Bitácora de Análisis - Café Origen v0.1
+# Bitácora de Análisis - Café Origen (v0.1 → v1.0)
+
+> Ejecutar: `node src/reporte.js` (datos reales) o `node src/reporte.js 100000` (ventas generadas). Informe técnico en `RENDIMIENTO.md`.
+
+# Día 1 — Resolución de problemas con arreglos
 
 ## 1. Diccionario de datos (Minirreto 1)
 
@@ -566,3 +570,49 @@ Respuesta: **97.000** (Filtros + Huila 1 kg). Se evaluaron 7 pares en lugar de l
 | `parMasCercano` | **O(m log m)** | O(m) | El `sort` cuesta O(m log m); los dos punteros solo O(m) porque en cada paso uno de ellos avanza. Domina el ordenamiento. El espacio es la copia ordenada (para no mutar el catálogo) |
 
 ---
+
+## 14. Analítica Café Origen v1.0: lanzamiento (MiniReto 12)
+
+### 14.1 Lo que se hizo
+- `src/reporte.js` usa las versiones optimizadas y agrega 5 secciones nuevas: clientes recurrentes (`Set`), producto estrella por ciudad, combo de regalo sugerido (más el par para presupuesto corporativo), cliente para cupón y mejor semana.
+- Opción por `process.argv`: `node src/reporte.js` usa los 12 datos reales; `node src/reporte.js 100000` genera n ventas. Un parámetro inválido muestra cómo usarlo.
+- Con datos generados, la mejor semana se calcula con `totalesDiarios(ventas)`, que agrupa por fecha con un `Map` y rellena con 0 los días sin ventas para que la ventana recorra días consecutivos. Con los datos reales (solo 6 días) se usan los totales de septiembre de `src/ventasDiarias.js`.
+- Optimización adicional: `totalPorCiudad`, `unidadesPorProducto` y `valorPorProducto` revisan la validez dentro del `reduce`, sin el `filter` previo. Su memoria baja de O(n) a O(c) / O(p) (hallazgo del MiniReto 7). `verificar.js`, `pruebas.js` y `depuracion.js` siguen todos en OK.
+- `RENDIMIENTO.md` actualizado con las funciones nuevas y la comparación v0.1 vs. v1.0. `README.md` convertido en documentación del producto.
+
+### 14.2 Evidencia de la mejora (`node src/compararVersiones.js`)
+
+| Ventas | Reporte v0.1/v0.2 | Reporte v1.0 | Mejora |
+| ---: | ---: | ---: | :---: |
+| 10.000 | 515,9 ms | 9,8 ms | 53× |
+| 100.000 | 52,2 s | 67,9 ms | 769× |
+
+`node src/reporte.js 100000` completo (arranque de Node, generación, cálculo e impresión): ≈ 0,26 s. Criterio: menos de 5 s ✔. Ninguna función del reporte final es O(n²) ✔. El reporte no muestra `NaN` ni `undefined` con 12, 5, 30, 10.000 ni 100.000 ventas.
+
+### 14.3 Verificación desde cero
+Se clonó el repositorio en una carpeta vacía (`git clone`) y, sin instalar nada:
+- `node src/reporte.js` → 10 secciones, "Arreglo original intacto: sí", 16 ms de cálculo.
+- `node src/reporte.js 100000` → 10 secciones, 117 ms de cálculo.
+- `pruebas.js`, `verificar.js`, `depuracion.js`, `probarCombos.js` y `probarSemana.js` → todos terminan con código 0 (todo OK).
+- El clon contiene `README.md`, `RENDIMIENTO.md`, `bitacora.md`, `patrones/` y `src/`; el documento de instrucciones `.docx` queda fuera por `.gitignore`.
+
+---
+
+## 15. Cierre de la semana: resumen de los 12 MiniRetos
+
+| # | MiniReto | Qué se construyó | Estrategia de resolución |
+| ---: | :--- | :--- | :--- |
+| 1 | Primer tueste | `datos.js` (12 ventas como arreglo de objetos), `explorar.js`, diccionario de datos, 4 casos borde con su decisión | Explorar antes de programar: tipos de datos, valores en 0, ciudades mal escritas, clientes repetidos |
+| 2 | Los números del día | `valorVenta`, `totalVendido`, `unidadesVendidas`, `ventaMayor`, `ticketPromedio`, `ventasPorCiudad` con `for...of`; pruebas con arreglo completo, de uno y vacío; trazas | Patrones **acumulador, contador y extremo**; pseudocódigo primero; decidir qué devolver con `[]` (0 / `null`, nunca `NaN`) |
+| 3 | Del ciclo al método | Versiones `M` con `filter`/`map`/`reduce`, `totalPorCiudad`, `unidadesPorProducto`, `topProductosPorValor`, `verificar.js` | **Objetos como diccionario**; receta Top K (`reduce` → `entries` → copia + `sort` → `slice`); demostrar ciclo = método |
+| 4 | Analítica v0.1 | Reporte con formato `es-CO`, `ventasDelDia`, `depuracion.js`, README | **Depuración sistemática**: síntoma → entrada → hipótesis → prueba → causa → corrección |
+| 5 | ¿Cuánto cuesta cada reporte? | `generador.js`, funciones instrumentadas, `medir.js` | **Predecir y luego medir**: contar operaciones al multiplicar n por 10 |
+| 6 | El reporte que se volvió lento | Diagnóstico de `clientesRecurrentes`, tiempos 1.000 → 100.000, estimación de 1.000.000 | Análisis del **peor caso**; ver el costo oculto de `includes`; estimar con t ≈ c·n² |
+| 7 | Tiempo, memoria y cadenas | `totalCiudadCadena` vs. `totalCiudadUnaPasada`; complejidad espacial de todo el motor | **Simplificación Big O** (O(4n) = O(n)); equilibrar legibilidad y recursos |
+| 8 | Analítica v0.2 | `RENDIMIENTO.md`: tabla, proyección, riesgos y plan de optimización | **Priorizar con evidencia**: ordenar riesgos por crecimiento; identificar el trabajo repetido |
+| 9 | Clientes recurrentes lineales | `clientesRecurrentesSet`, `comprasPorCliente`, `clientesRecurrentesMap` | **Método de 6 fases** + **Set/Map** con búsqueda O(1): cambiar memoria por tiempo |
+| 10 | Combos y frecuencias | `catalogo.js`, `comboRegalo`, `productoEstrellaPorCiudad`, `primerClienteUnico` | **Búsqueda del complemento** con `Map`; **conteo de frecuencias**; dos recorridos |
+| 11 | Mejor racha y presupuesto | `mejorSemana` (y su fuerza bruta), `parMasCercano` | **Ventana deslizante** de tamaño fijo; **dos punteros** sobre datos ordenados |
+| 12 | Analítica v1.0 | Reporte final con `process.argv`, comparación v0.1 vs. v1.0, README de producto | **Integrar y demostrar**: medir el antes y el después con los mismos datos |
+
+**Aprendizaje principal**: el motor no se volvió rápido escribiendo código más complicado, sino dejando de repetir trabajo. Recordar lo que ya se vio con un `Set` o un `Map`, actualizar una suma en lugar de recalcularla con una ventana deslizante y descartar candidatos con dos punteros convirtieron un reporte de casi una hora en uno de milisegundos.
